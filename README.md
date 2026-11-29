@@ -13,21 +13,21 @@ A cross-platform static PowerPC-to-C++ recompilation of *Sonic the Fighters* (Xb
 - **Desktop PC (Windows / Linux):** Native `amd64` and `arm64` Vulkan builds (`stf_xbla.exe` / `stf_xbla`) with Windows `1 ms` scheduler timer resolution, `HIGH_PRIORITY_CLASS` frame-pacing, and `SwitchToThread()` GPU fence backoff for smooth performance even on 4-core CPUs.
 - **Android (`arm64-v8a` + Vulkan):** Native `libstf_xbla.so` runtime packaged into a standalone APK (`com.stfxbla.app`) supporting both Qualcomm **Adreno** (including Adreno 610 & 750) and ARM **Mali** (including Mali-G57 MC2) GPUs.
 
-### Y2K Launcher (Android & PC)
-- **Android Y2K Launcher (`android/`):** Kotlin + Jetpack Compose landscape launcher featuring:
+### Custom COOOOL Launchers (Android & PC)
+- **Android Launcher (`android/`):** Kotlin + Jetpack Compose landscape launcher featuring:
   - Storage Access Framework (SAF) one-tap `_unpacked/` folder importer.
-  - Smart first-launch GPU auto-defaults tailored to your device's Adreno/Mali GPU.
+  - Smart first-launch GPU auto defaults tailored to your device's Adreno and Mali GPU.
   - Customizable multi-touch fighting-game overlay (`TouchOverlayView`) with analog stick, `P` (`X`), `K` (`A`), `B` (`B`), combo macro pills (`P+K`, `P+B`, `K+B`, `P+K+B`) with per-macro visibility toggles, finger-slide chord detection (`P -> B`, `K -> B`, `P -> K`), touch pass-through for system dialogs, and System Back exit confirmation.
-  - Built-in **GitHub Releases** auto-updater (`Settings -> General`).
+  - Built-in **"github Releases"** auto-updater (`Settings -> General`).
 - **PC Desktop Launcher (`launcher-pc/`):** Rust + Tauri v2 + React/TypeScript launcher featuring:
-  - One-click `_unpacked/` folder validation and optional local import.
+  - One click `_unpacked/` folder validation and optional local import.
   - Video & General presets, single-instance launch guard, and Vulkan shader cache management.
   - Built-in **GitHub Releases** auto-updater (`Settings -> General`).
 
 ### Visual & Performance Enhancements
 - **Native Guest Resolution Overrides:** `480p` (`800×480`), `720p` (`1280×720`), and `1080p` (`1920×1080`) mapped onto the engine's native resolution descriptor table so 2D HUD and 3D viewports scale cleanly.
 - **Zero-Cost Widescreen / Edge-to-Edge Fullscreen:** `4:3 Original`, `16:9 Wide`, and `Fullscreen` modes that expand the Model 2 arcade viewport to eliminate dark-blue side borders without cropping XBLA menus.
-- **GPU & Boot Optimizations:** `1x` / `4x` MSAA toggle, Xenos GPR-drain `PM4_TYPE2_NOP` bypass, **Fast Boot / Skip Intro Logos** (`~11s` cold boot straight to Title Screen), and mobile tiled-GPU `60 Hz` simulation optimizations.
+- **GPU & Boot Optimizations:** `1x` / `4x` MSAA toggle, Xenos GPR-drain `PM4_TYPE2_NOP` bypass, **Fast Boot / Skip Intro Logos** (`~11s` cold boot straight to Title Screen), and mobile tiled GPU `60 Hz` simulation optimizations.
 
 ### Input Support
 - **PC:** Full keyboard-to-XInput mapping (`WASD` / Arrow Keys + `J`/`K`/`L`/`I`/`U`/`O`/`Q`/`E` or `Z`/`Space`/`X`/`C`, `Enter` = Start, `Backspace`/`Tab` = Back) plus plug-and-play USB/Bluetooth controllers.
@@ -90,4 +90,4 @@ The APK is output to `android/app/build/outputs/apk/debug/app-debug.apk`.
 
 - **[Player124413](https://github.com/player124413)** — Original upstream *Sonic the Fighters* static recompilation: **[player124413/fightersrecomp](https://github.com/player124413/fightersrecomp)**
 - **Sparkos The Wolf** & the **ReXGlue SDK** team — PowerPC-to-C++ recompilation toolkit and Xbox 360 / Xenos runtime
-- **Zinex ([ZinexDa](https://github.com/ZinexDa))** — Android port (`arm64-v8a`), cross-platform hooks, Adreno/Mali Vulkan & `60 Hz` optimizations, Kotlin/Compose & Tauri v2 Y2K launchers, fighting-game touch controls, and GitHub Releases auto-updater
+- **Zinex ([ZinexDa](https://github.com/ZinexDa) - me lol)** — Android port (`arm64-v8a`), cross-platform hooks, Adreno/Mali Vulkan & `60 Hz` optimizations, custom-really-cool kotlin/tauri launchers, fighting-game touch controls, and GitHub Releases auto-updater
