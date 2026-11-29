@@ -193,9 +193,9 @@ rex::CLIArgList FilterDesktopLaunchArgs(const rex::CLIArgList& incoming) {
   ensure_default("gpu.vsync", "--gpu.vsync=true");
   ensure_default("gpu.xenos.async_shader_compilation", "--gpu.xenos.async_shader_compilation=true");
   ensure_default("gpu.xenos.store_shaders", "--gpu.xenos.store_shaders=true");
-  ensure_default("gpu.xenos.readback_memexport", "--gpu.xenos.readback_memexport=false");
+  ensure_default("gpu.xenos.readback_memexport", "--gpu.xenos.readback_memexport=true");
   ensure_default("gpu.xenos.occlusion_query_enable", "--gpu.xenos.occlusion_query_enable=false");
-  ensure_default("gpu.xenos.clear_memory_page_state", "--gpu.xenos.clear_memory_page_state=false");
+  ensure_default("gpu.xenos.clear_memory_page_state", "--gpu.xenos.clear_memory_page_state=true");
   ensure_default("gpu.xenos.execute_unclipped_draw_vs_on_cpu",
                  "--gpu.xenos.execute_unclipped_draw_vs_on_cpu=true");
   ensure_default("gpu.vulkan.log_debug_messages", "--gpu.vulkan.log_debug_messages=false");
