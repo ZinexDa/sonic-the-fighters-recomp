@@ -13,7 +13,7 @@ A cross-platform static PowerPC-to-C++ recompilation of *Sonic the Fighters* (Xb
 - **Desktop PC (Windows / Linux):** Native `amd64` and `arm64` Vulkan builds (`stf_xbla.exe` / `stf_xbla`) with Windows `1 ms` scheduler timer resolution, `HIGH_PRIORITY_CLASS` frame-pacing, and `SwitchToThread()` GPU fence backoff for smooth performance even on 4-core CPUs.
 - **Android (`arm64-v8a` + Vulkan):** Native `libstf_xbla.so` runtime packaged into a standalone APK (`com.stfxbla.app`) supporting both Qualcomm **Adreno** (including Adreno 610 & 750) and ARM **Mali** (including Mali-G57 MC2) GPUs.
 
-### Custom Launchers (Android & PC)
+### Y2K Launcher (Android & PC)
 - **Android Y2K Launcher (`android/`):** Kotlin + Jetpack Compose landscape launcher featuring:
   - Storage Access Framework (SAF) one-tap `_unpacked/` folder importer.
   - Smart first-launch GPU auto-defaults tailored to your device's Adreno/Mali GPU.
@@ -90,4 +90,4 @@ The APK is output to `android/app/build/outputs/apk/debug/app-debug.apk`.
 
 - **[Player124413](https://github.com/player124413)** — Original upstream *Sonic the Fighters* static recompilation: **[player124413/fightersrecomp](https://github.com/player124413/fightersrecomp)**
 - **Sparkos The Wolf** & the **ReXGlue SDK** team — PowerPC-to-C++ recompilation toolkit and Xbox 360 / Xenos runtime
-- **Zinex ([ZinexDA](https://github.com/ZinexDA))** — Android port (`arm64-v8a`), cross-platform hooks, Adreno/Mali Vulkan & `60 Hz` optimizations, Kotlin/Compose & Tauri v2 launchers, fighting-game touch controls, and GitHub Releases auto-updater
+- **Zinex ([ZinexDa](https://github.com/ZinexDa))** — Android port (`arm64-v8a`), cross-platform hooks, Adreno/Mali Vulkan & `60 Hz` optimizations, Kotlin/Compose & Tauri v2 Y2K launchers, fighting-game touch controls, and GitHub Releases auto-updater
