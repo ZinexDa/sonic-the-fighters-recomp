@@ -1,0 +1,330 @@
+package com.stfxbla.app.data
+
+import android.content.Context
+import android.opengl.EGL14
+import android.opengl.EGLConfig
+import android.opengl.GLES20
+import android.os.Build
+import android.util.Log
+import org.json.JSONObject
+import java.io.File
+import java.nio.charset.StandardCharsets
+
+enum class TouchControlMode(val key: String, val label: String) {
+    AUTO("auto", "AUTO"),
+    ALWAYS_ON("show", "ALWAYS ON"),
+    HIDDEN("hide", "HIDDEN");
+
+    companion object {
+        fun fromKey(key: String?): TouchControlMode =
+            entries.firstOrNull { it.key == key } ?: AUTO
+    }
+}
+
+enum class RenderResolution(val key: String, val label: String, val subtitle: String) {
+    PERF_720P("720p", "720p SURFACE", "1280×720 (Default)"),
+    NATIVE("native", "NATIVE SURFACE", "Full display resolution");
+
+    companion object {
+        fun fromKey(key: String?): RenderResolution =
+            entries.firstOrNull { it.key == key } ?: PERF_720P
+    }
+}
+
+enum class GuestResolution(
+    val key: String,
+    val label: String,
+    val subtitle: String,
+    val width: Int,
+    val height: Int,
+) {
+    RES_480P("480p", "480p FAST", "800×480 (1–2 Bands)", 800, 480),
+    RES_720P("720p", "720p BALANCED", "1280×720 (1–3 Bands)", 1280, 720),
+    RES_1080P("1080p", "1080p ULTRA", "1920×1080 (2–7 Bands)", 1920, 1080);
+
+    companion object {
+        fun fromKey(key: String?): GuestResolution? = when (key) {
+            "480p", "0.66", "0.6667", "0.5" -> RES_480P
+            "720p", "1.0" -> RES_720P
+            "1080p" -> RES_1080P
+            else -> entries.firstOrNull { it.key == key }
+        }
+    }
+}
+
+enum class MsaaMode(
+    val key: String,
+    val label: String,
+    val subtitle: String,
+    val force1x: Boolean,
+) {
+    GAME_DEFAULT("game", "GAME DEFAULT", "2x / 4x MSAA", false),
+    OFF_1X("1x", "1x OFF (FAST)", "Best for low-tier GPUs", true);
+
+    companion object {
+        fun fromKey(key: String?): MsaaMode? =
+            entries.firstOrNull { it.key == key }
+    }
+}
+
+enum class ScreenMode(
+    val key: String,
+    val label: String,
+    val subtitle: String,
+) {
+    ORIGINAL("original", "4:3 ORIGINAL", "Original 4:3 + borders"),
+    WIDE_16_9("wide16_9", "16:9 WIDE", "No blue borders"),
+    FULLSCREEN("fullscreen", "FULLSCREEN", "Fill display edge-to-edge");
+
+    companion object {
+        fun fromKey(key: String?): ScreenMode? =
+            entries.firstOrNull { it.key == key }
+    }
+}
+
+/**
+ * Cross-process persistent settings for LauncherActivity and :game StfXblaActivity,
+ * stored as JSON in `<filesDir>/stf_settings.json`.
+ */
+data class AppSettings(
+    val touchMode: TouchControlMode = TouchControlMode.AUTO,
+    val globalOpacity: Float = DEFAULT_OPACITY,
+    val globalScale: Float = DEFAULT_SCALE,
+    val renderResolution: RenderResolution = RenderResolution.PERF_720P,
+    val guestResolution: GuestResolution = GuestResolution.RES_720P,
+    val msaaMode: MsaaMode = MsaaMode.GAME_DEFAULT,
+    val screenMode: ScreenMode = ScreenMode.FULLSCREEN,
+    val offscreenRtHalfRes: Boolean = false,
+    val frameSkip30Fps: Boolean = false,
+    val skipIntroLogos: Boolean = true,
+) {
+    fun save(context: Context) {
+        val sanitized = copy(
+            globalOpacity = globalOpacity.coerceIn(MIN_OPACITY, MAX_OPACITY),
+            globalScale = globalScale.coerceIn(MIN_SCALE, MAX_SCALE),
+        )
+        val file = File(context.filesDir, SETTINGS_FILENAME)
+        runCatching {
+            val json = JSONObject().apply {
+                put("touchMode", sanitized.touchMode.key)
+                put("globalOpacity", sanitized.globalOpacity.toDouble())
+                put("globalScale", sanitized.globalScale.toDouble())
+                put("renderResolution", sanitized.renderResolution.key)
+                put("guestResolution", sanitized.guestResolution.key)
+                put("msaaMode", sanitized.msaaMode.key)
+                put("screenMode", sanitized.screenMode.key)
+                put("offscreenRtHalfRes", sanitized.offscreenRtHalfRes)
+                put("frameSkip30Fps", sanitized.frameSkip30Fps)
+                put("skipIntroLogos", sanitized.skipIntroLogos)
+            }
+            file.writeText(json.toString(2), StandardCharsets.UTF_8)
+        }
+    }
+
+    companion object {
+        private const val LOG_TAG = "stf_xbla"
+
+        const val MIN_OPACITY = 0.20f
+        const val MAX_OPACITY = 1.00f
+        const val DEFAULT_OPACITY = 0.82f
+
+        const val MIN_SCALE = 0.65f
+        const val MAX_SCALE = 1.45f
+        const val DEFAULT_SCALE = 1.00f
+
+        private const val SETTINGS_FILENAME = "stf_settings.json"
+
+        @Volatile
+        private var cachedGpuRenderer: String? = null
+
+        @Volatile
+        private var cachedLowTierGpu: Boolean? = null
+
+        private fun queryEglRendererString(): String {
+            cachedGpuRenderer?.let { return it }
+            val detected = runCatching {
+                val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+                if (display == EGL14.EGL_NO_DISPLAY) return@runCatching ""
+                val version = IntArray(2)
+                if (!EGL14.eglInitialize(display, version, 0, version, 1)) return@runCatching ""
+                try {
+                    val configAttrs = intArrayOf(
+                        EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT,
+                        EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+                        EGL14.EGL_NONE,
+                    )
+                    val configs = arrayOfNulls<EGLConfig>(1)
+                    val numConfigs = IntArray(1)
+                    if (!EGL14.eglChooseConfig(display, configAttrs, 0, configs, 0, 1, numConfigs, 0) ||
+                        numConfigs[0] <= 0 || configs[0] == null
+                    ) {
+                        return@runCatching ""
+                    }
+                    val pbufferAttrs = intArrayOf(
+                        EGL14.EGL_WIDTH, 1,
+                        EGL14.EGL_HEIGHT, 1,
+                        EGL14.EGL_NONE,
+                    )
+                    val surface = EGL14.eglCreatePbufferSurface(display, configs[0], pbufferAttrs, 0)
+                    val ctxAttrs = intArrayOf(
+                        EGL14.EGL_CONTEXT_CLIENT_VERSION, 2,
+                        EGL14.EGL_NONE,
+                    )
+                    val context = EGL14.eglCreateContext(display, configs[0], EGL14.EGL_NO_CONTEXT, ctxAttrs, 0)
+                    if (surface == EGL14.EGL_NO_SURFACE || context == EGL14.EGL_NO_CONTEXT) {
+                        if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, surface)
+                        if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
+                        return@runCatching ""
+                    }
+                    try {
+                        val prevDraw = EGL14.eglGetCurrentSurface(EGL14.EGL_DRAW)
+                        val prevRead = EGL14.eglGetCurrentSurface(EGL14.EGL_READ)
+                        val prevCtx = EGL14.eglGetCurrentContext()
+                        if (EGL14.eglMakeCurrent(display, surface, surface, context)) {
+                            val renderer = GLES20.glGetString(GLES20.GL_RENDERER).orEmpty()
+                            EGL14.eglMakeCurrent(display, prevDraw, prevRead, prevCtx)
+                            renderer
+                        } else {
+                            ""
+                        }
+                    } finally {
+                        EGL14.eglDestroyContext(display, context)
+                        EGL14.eglDestroySurface(display, surface)
+                    }
+                } finally {
+                    EGL14.eglTerminate(display)
+                }
+            }.getOrDefault("")
+            cachedGpuRenderer = detected
+            return detected
+        }
+
+        fun detectGpuRenderer(): String = queryEglRendererString()
+
+        fun isLowTierMobileGpu(): Boolean {
+            cachedLowTierGpu?.let { return it }
+            val renderer = queryEglRendererString().lowercase()
+            val socModel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Build.SOC_MODEL.orEmpty().lowercase()
+            } else {
+                ""
+            }
+            val board = Build.BOARD.orEmpty().lowercase()
+
+            val isLowTier =
+                renderer.contains("adreno (tm) 610") ||
+                    renderer.contains("adreno 610") ||
+                    renderer.contains("adreno (tm) 612") ||
+                    renderer.contains("adreno 612") ||
+                    renderer.contains("adreno (tm) 50") ||
+                    renderer.contains("adreno 50") ||
+                    renderer.contains("mali-g52") ||
+                    renderer.contains("mali-g57") ||
+                    renderer.contains("powervr") ||
+                    socModel.contains("sm6225") ||
+                    socModel.contains("sm6115") ||
+                    socModel.contains("sm4250") ||
+                    socModel.contains("sm4350") ||
+                    board.contains("bengal") ||
+                    board.contains("khaje")
+
+            cachedLowTierGpu = isLowTier
+            Log.i(
+                LOG_TAG,
+                "GPU auto-detect: renderer='$renderer', soc='$socModel', board='$board' -> " +
+                    if (isLowTier) {
+                        "LOW_TIER (Guest 480p + 1x MSAA + Half-Res RTT 0.5x [UI 1.0x] + 30 FPS Frame Skip + Skip Intro)"
+                    } else {
+                        "HIGH_TIER (Guest 720p + Game Default MSAA + Full-Res RTT + Skip Intro)"
+                    },
+            )
+            return isLowTier
+        }
+
+        fun defaultForDevice(): AppSettings {
+            return if (isLowTierMobileGpu()) {
+                AppSettings(
+                    guestResolution = GuestResolution.RES_480P,
+                    msaaMode = MsaaMode.OFF_1X,
+                    offscreenRtHalfRes = true,
+                    frameSkip30Fps = true,
+                    skipIntroLogos = true,
+                )
+            } else {
+                AppSettings(
+                    guestResolution = GuestResolution.RES_720P,
+                    msaaMode = MsaaMode.GAME_DEFAULT,
+                    offscreenRtHalfRes = false,
+                    frameSkip30Fps = false,
+                    skipIntroLogos = true,
+                )
+            }
+        }
+
+        fun load(context: Context): AppSettings {
+            val defaults = defaultForDevice()
+            val file = File(context.filesDir, SETTINGS_FILENAME)
+            if (!file.isFile) return defaults
+            return runCatching {
+                val obj = JSONObject(file.readText(StandardCharsets.UTF_8))
+                val rawResKey = when {
+                    obj.has("guestResolution") -> obj.optString("guestResolution")
+                    obj.has("internalRenderScale") -> obj.optString("internalRenderScale")
+                    else -> null
+                }
+                AppSettings(
+                    touchMode = TouchControlMode.fromKey(obj.optString("touchMode", defaults.touchMode.key)),
+                    globalOpacity = obj.optDouble("globalOpacity", DEFAULT_OPACITY.toDouble())
+                        .toFloat()
+                        .takeIf { !it.isNaN() }
+                        ?.coerceIn(MIN_OPACITY, MAX_OPACITY) ?: DEFAULT_OPACITY,
+                    globalScale = obj.optDouble("globalScale", DEFAULT_SCALE.toDouble())
+                        .toFloat()
+                        .takeIf { !it.isNaN() }
+                        ?.coerceIn(MIN_SCALE, MAX_SCALE) ?: DEFAULT_SCALE,
+                    renderResolution = RenderResolution.fromKey(
+                        obj.optString("renderResolution", defaults.renderResolution.key),
+                    ),
+                    guestResolution = GuestResolution.fromKey(rawResKey) ?: defaults.guestResolution,
+                    msaaMode = MsaaMode.fromKey(
+                        if (obj.has("msaaMode")) obj.optString("msaaMode") else null,
+                    ) ?: defaults.msaaMode,
+                    screenMode = ScreenMode.fromKey(
+                        if (obj.has("screenMode")) obj.optString("screenMode") else null,
+                    ) ?: defaults.screenMode,
+                    offscreenRtHalfRes = obj.optBoolean("offscreenRtHalfRes", defaults.offscreenRtHalfRes),
+                    frameSkip30Fps = obj.optBoolean("frameSkip30Fps", defaults.frameSkip30Fps),
+                    skipIntroLogos = obj.optBoolean("skipIntroLogos", defaults.skipIntroLogos),
+                )
+            }.getOrDefault(defaults)
+        }
+
+        fun getUnpackedDir(context: Context): File {
+            val base = context.getExternalFilesDir(null) ?: context.filesDir
+            return File(base, "_unpacked")
+        }
+
+        fun getCacheDir(context: Context): File {
+            val base = context.getExternalFilesDir(null) ?: context.filesDir
+            return File(base, "cache")
+        }
+
+        fun getDefaultXexFile(context: Context): File =
+            File(getUnpackedDir(context), "default.xex")
+
+        fun hasValidGameData(context: Context): Boolean {
+            val xex = getDefaultXexFile(context)
+            return xex.isFile && xex.length() > 0L
+        }
+
+        fun getModsDir(context: Context): File {
+            val base = context.getExternalFilesDir(null) ?: context.filesDir
+            return File(base, "mods")
+        }
+
+        fun ensureModsDir(context: Context): File =
+            getModsDir(context).apply {
+                if (!exists()) mkdirs()
+            }
+    }
+}

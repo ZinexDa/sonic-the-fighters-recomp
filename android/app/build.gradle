@@ -1,0 +1,118 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+
+def nativeReleaseDir = file("${rootDir}/../out/build/android-arm64-release")
+def jniArm64Dir = file("src/main/jniLibs/arm64-v8a")
+def pinnedNdkVersion = "28.2.13676358"
+
+def resolveLibcxxShared = {
+    def sdkDir = android.sdkDirectory
+    def ndkRoot = new File(sdkDir, "ndk/${pinnedNdkVersion}")
+    def prebuiltRoot = new File(ndkRoot, "toolchains/llvm/prebuilt")
+    if (!prebuiltRoot.isDirectory()) {
+        throw new GradleException("Expected Android NDK ${pinnedNdkVersion} at: ${ndkRoot}")
+    }
+    def hostDirs = prebuiltRoot.listFiles()?.findAll { it.isDirectory() } ?: []
+    for (def hostDir : hostDirs) {
+        def candidate = new File(hostDir, "sysroot/usr/lib/aarch64-linux-android/libc++_shared.so")
+        if (candidate.isFile()) {
+            return candidate
+        }
+    }
+    throw new GradleException("Could not locate aarch64 libc++_shared.so inside NDK ${pinnedNdkVersion} at ${prebuiltRoot}")
+}
+
+android {
+    namespace "com.stfxbla.app"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.stfxbla.app"
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+
+        ndk {
+            abiFilters "arm64-v8a"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    buildFeatures {
+        compose true
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+def syncNativeLibs = tasks.register('syncNativeLibs', Copy) {
+    description = 'Copies arm64-v8a ReXGlue + SDL3 + stf_xbla native libraries and NDK libc++_shared.so into jniLibs.'
+    group = 'build'
+
+    doFirst {
+        if (!nativeReleaseDir.isDirectory()) {
+            throw new GradleException("Missing native arm64-v8a build directory: ${nativeReleaseDir}. Run 'cmake --build --preset android-arm64-release' first.")
+        }
+        def mainLib = new File(nativeReleaseDir, "libstf_xbla.so")
+        if (!mainLib.isFile()) {
+            throw new GradleException("Missing ${mainLib}. Run 'cmake --build --preset android-arm64-release' first.")
+        }
+        if (jniArm64Dir.exists()) {
+            jniArm64Dir.listFiles()?.findAll { it.name.endsWith('.so') }?.each { it.delete() }
+        }
+    }
+
+    from(nativeReleaseDir) {
+        include '*.so'
+    }
+    from {
+        resolveLibcxxShared()
+    }
+    into jniArm64Dir
+}
+
+tasks.named('preBuild') {
+    dependsOn(syncNativeLibs)
+}
+
+dependencies {
+    implementation platform('androidx.compose:compose-bom:2024.12.01')
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.ui:ui-graphics'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.activity:activity-compose:1.9.3'
+    implementation 'androidx.core:core-ktx:1.15.0'
+    implementation 'androidx.documentfile:documentfile:1.0.1'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
+}

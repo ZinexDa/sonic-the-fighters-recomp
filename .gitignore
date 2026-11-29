@@ -1,0 +1,49 @@
+# AI agent files
+.agents/
+.cursor/
+.clinerules
+
+# Proprietary/unpacked game assets & codegen output
+_unpacked/
+generated/
+
+# Build outputs & binaries
+out/
+build/
+cmake-build-*/
+*.exe
+*.dll
+*.so
+*.dylib
+*.a
+*.lib
+*.pdb
+*.apk
+*.aab
+
+# IDE & OS clutter
+.vscode/
+.idea/
+*.user
+*.suo
+.DS_Store
+Thumbs.db
+
+# Runtime logs & shader caches
+*.log
+shadercache/
+vk_cache/
+
+# Android Gradle & staged native build outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/jniLibs/
+android/local.properties
+
+# PC Tauri Launcher build outputs & dependencies
+launcher-pc/node_modules/
+launcher-pc/dist/
+launcher-pc/src-tauri/target/
+
+fight.zip
