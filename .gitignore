@@ -40,6 +40,9 @@ android/build/
 android/app/build/
 android/app/src/main/jniLibs/
 android/local.properties
+android/release-signing.properties
+*.jks
+*.keystore
 
 # PC Tauri Launcher build outputs & dependencies
 launcher-pc/node_modules/
@@ -47,3 +50,4 @@ launcher-pc/dist/
 launcher-pc/src-tauri/target/
 
 fight.zip
+stf_log.txt

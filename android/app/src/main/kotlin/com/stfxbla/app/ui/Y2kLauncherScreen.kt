@@ -1026,7 +1026,7 @@ private fun SettingsModalCard(
             when (selectedTab) {
                 SettingsTab.VIDEO -> {
                     item(key = "screen_mode") {
-                        SettingsSectionHeader("SCREEN MODE")
+                        SettingsSectionHeader("ASPECT RATIO")
                         Spacer(modifier = Modifier.height(5.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),

@@ -310,9 +310,10 @@ REX_HOOK_RAW(sub_820FB758) {
     new_flags = (new_flags & ~0x000F0000u) | ((new_tiles & 0xFu) << 16);
     ctx.r7.u64 = new_flags;
 
-    static bool logged = false;
-    if (!logged) {
-      logged = true;
+    static uint32_t logged_mask = 0u;
+    const uint32_t rt_bit = (rt_id < 32u) ? (1u << rt_id) : (1u << 31);
+    if ((logged_mask & rt_bit) == 0u) {
+      logged_mask |= rt_bit;
       REXLOG_INFO(
           "Guest 3D RT[{}] {}x{}: MSAA {}x -> {}x, tiling {} -> {} band(s) "
           "(flags 0x{:08X} -> 0x{:08X})",
@@ -354,7 +355,14 @@ REX_HOOK_RAW(sub_82198590) {
     if (!started) {
       started = true;
       boot_t0 = std::chrono::steady_clock::now();
-      g_in_fast_boot.store(true, std::memory_order_relaxed);
+      if (st < 18u) {
+        g_in_fast_boot.store(true, std::memory_order_relaxed);
+      }
+    }
+    // Stop multi-tick pumping before async XAM save-data open/close states (18..21)
+    // so sub_821458E8 never pumps 64 ticks/frame across concurrent XAM content I/O.
+    if (st >= 18u) {
+      g_in_fast_boot.store(false, std::memory_order_relaxed);
     }
     if (st == 22u) {
       g_in_fast_boot.store(false, std::memory_order_relaxed);
@@ -371,8 +379,11 @@ REX_HOOK_RAW(sub_82198590) {
     }
   }
   __imp__sub_82198590(ctx, base);
-  if (ctx.r3.u32 != 0u || REX_LOAD_U32(obj + 76u) >= 22u) {
+  const uint32_t post_st = REX_LOAD_U32(obj + 76u);
+  if (post_st >= 18u || ctx.r3.u32 != 0u) {
     g_in_fast_boot.store(false, std::memory_order_relaxed);
+  }
+  if (ctx.r3.u32 != 0u || post_st >= 22u) {
     if (ov.skip_intro_logos && !logged) {
       logged = true;
       const auto total_ms = std::chrono::duration_cast<std::chrono::milliseconds>(

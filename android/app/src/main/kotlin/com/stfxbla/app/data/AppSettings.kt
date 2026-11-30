@@ -58,8 +58,8 @@ enum class MsaaMode(
     val subtitle: String,
     val force1x: Boolean,
 ) {
-    GAME_DEFAULT("game", "GAME DEFAULT", "2x / 4x MSAA", false),
-    OFF_1X("1x", "1x OFF (FAST)", "Best for low-tier GPUs", true);
+    GAME_DEFAULT("game", "EXPERIMENTAL (2x/4x MSAA)", "May freeze animated textures", false),
+    OFF_1X("1x", "1x OFF (FAST)", "Recommended for animated stages", true);
 
     companion object {
         fun fromKey(key: String?): MsaaMode? =
@@ -73,8 +73,8 @@ enum class ScreenMode(
     val subtitle: String,
 ) {
     ORIGINAL("original", "4:3 ORIGINAL", "Original 4:3 + borders"),
-    WIDE_16_9("wide16_9", "16:9 WIDE", "No blue borders"),
-    FULLSCREEN("fullscreen", "FULLSCREEN", "Fill display edge-to-edge");
+    WIDE_16_9("wide16_9", "16:9 FIT", "16:9 widescreen, no stretch"),
+    FULLSCREEN("fullscreen", "FULLSCREEN STRETCH", "Fill display edge-to-edge");
 
     companion object {
         fun fromKey(key: String?): ScreenMode? =
@@ -93,7 +93,7 @@ data class AppSettings(
     val renderResolution: RenderResolution = RenderResolution.PERF_720P,
     val guestResolution: GuestResolution = GuestResolution.RES_720P,
     val msaaMode: MsaaMode = MsaaMode.GAME_DEFAULT,
-    val screenMode: ScreenMode = ScreenMode.FULLSCREEN,
+    val screenMode: ScreenMode = ScreenMode.WIDE_16_9,
     val offscreenRtHalfRes: Boolean = false,
     val frameSkip30Fps: Boolean = false,
     val skipIntroLogos: Boolean = true,
@@ -106,6 +106,7 @@ data class AppSettings(
         val file = File(context.filesDir, SETTINGS_FILENAME)
         runCatching {
             val json = JSONObject().apply {
+                put("settingsVersion", CURRENT_SETTINGS_VERSION)
                 put("touchMode", sanitized.touchMode.key)
                 put("globalOpacity", sanitized.globalOpacity.toDouble())
                 put("globalScale", sanitized.globalScale.toDouble())
@@ -133,12 +134,19 @@ data class AppSettings(
         const val DEFAULT_SCALE = 1.00f
 
         private const val SETTINGS_FILENAME = "stf_settings.json"
+        private const val CURRENT_SETTINGS_VERSION = 2
+
+        enum class GpuTier {
+            LOW_TIER,
+            MID_TIER,
+            HIGH_TIER,
+        }
 
         @Volatile
         private var cachedGpuRenderer: String? = null
 
         @Volatile
-        private var cachedLowTierGpu: Boolean? = null
+        private var cachedGpuTier: GpuTier? = null
 
         private fun queryEglRendererString(): String {
             cachedGpuRenderer?.let { return it }
@@ -201,8 +209,8 @@ data class AppSettings(
 
         fun detectGpuRenderer(): String = queryEglRendererString()
 
-        fun isLowTierMobileGpu(): Boolean {
-            cachedLowTierGpu?.let { return it }
+        fun detectGpuTier(): GpuTier {
+            cachedGpuTier?.let { return it }
             val renderer = queryEglRendererString().lowercase()
             val socModel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 Build.SOC_MODEL.orEmpty().lowercase()
@@ -211,47 +219,81 @@ data class AppSettings(
             }
             val board = Build.BOARD.orEmpty().lowercase()
 
-            val isLowTier =
-                renderer.contains("adreno (tm) 610") ||
-                    renderer.contains("adreno 610") ||
-                    renderer.contains("adreno (tm) 612") ||
-                    renderer.contains("adreno 612") ||
-                    renderer.contains("adreno (tm) 50") ||
-                    renderer.contains("adreno 50") ||
-                    renderer.contains("mali-g52") ||
-                    renderer.contains("mali-g57") ||
-                    renderer.contains("powervr") ||
-                    socModel.contains("sm6225") ||
-                    socModel.contains("sm6115") ||
-                    socModel.contains("sm4250") ||
-                    socModel.contains("sm4350") ||
-                    board.contains("bengal") ||
-                    board.contains("khaje")
+            val isExplicitHighTier =
+                renderer.contains("mali-g615") ||
+                    renderer.contains("mali-g710") ||
+                    renderer.contains("mali-g715") ||
+                    renderer.contains("mali-g720") ||
+                    renderer.contains("immortalis") ||
+                    renderer.contains("xclipse")
 
-            cachedLowTierGpu = isLowTier
+            val isMidTier =
+                !isExplicitHighTier && (
+                    renderer.contains("mali-g68") ||
+                        renderer.contains("mali-g77") ||
+                        renderer.contains("mali-g78")
+                    )
+
+            val isLowTier =
+                !isExplicitHighTier && !isMidTier && (
+                    renderer.contains("adreno (tm) 610") ||
+                        renderer.contains("adreno 610") ||
+                        renderer.contains("adreno (tm) 612") ||
+                        renderer.contains("adreno 612") ||
+                        renderer.contains("adreno (tm) 50") ||
+                        renderer.contains("adreno 50") ||
+                        renderer.contains("mali-g52") ||
+                        renderer.contains("mali-g57") ||
+                        renderer.contains("powervr") ||
+                        socModel.contains("sm6225") ||
+                        socModel.contains("sm6115") ||
+                        socModel.contains("sm4250") ||
+                        socModel.contains("sm4350") ||
+                        board.contains("bengal") ||
+                        board.contains("khaje")
+                    )
+
+            val tier = when {
+                isLowTier -> GpuTier.LOW_TIER
+                isMidTier -> GpuTier.MID_TIER
+                else -> GpuTier.HIGH_TIER
+            }
+
+            cachedGpuTier = tier
             Log.i(
                 LOG_TAG,
                 "GPU auto-detect: renderer='$renderer', soc='$socModel', board='$board' -> " +
-                    if (isLowTier) {
-                        "LOW_TIER (Guest 480p + 1x MSAA + Half-Res RTT 0.5x [UI 1.0x] + 30 FPS Frame Skip + Skip Intro)"
-                    } else {
-                        "HIGH_TIER (Guest 720p + Game Default MSAA + Full-Res RTT + Skip Intro)"
+                    when (tier) {
+                        GpuTier.LOW_TIER ->
+                            "LOW_TIER (Guest 480p + 1x MSAA + Half-Res RTT 0.5x [UI 1.0x] + 30 FPS Frame Skip + Skip Intro)"
+                        GpuTier.MID_TIER ->
+                            "MID_TIER (Guest 480p + 1x MSAA + Half-Res RTT 0.5x [UI 1.0x] + 30 FPS Frame Skip + Skip Intro)"
+                        GpuTier.HIGH_TIER ->
+                            "HIGH_TIER (Guest 720p + Game Default MSAA + Full-Res RTT + Native 60 FPS + Skip Intro)"
                     },
             )
-            return isLowTier
+            return tier
         }
 
+        fun isLowTierMobileGpu(): Boolean = detectGpuTier() == GpuTier.LOW_TIER
+
         fun defaultForDevice(): AppSettings {
-            return if (isLowTierMobileGpu()) {
-                AppSettings(
+            return when (detectGpuTier()) {
+                GpuTier.LOW_TIER -> AppSettings(
                     guestResolution = GuestResolution.RES_480P,
                     msaaMode = MsaaMode.OFF_1X,
                     offscreenRtHalfRes = true,
                     frameSkip30Fps = true,
                     skipIntroLogos = true,
                 )
-            } else {
-                AppSettings(
+                GpuTier.MID_TIER -> AppSettings(
+                    guestResolution = GuestResolution.RES_480P,
+                    msaaMode = MsaaMode.OFF_1X,
+                    offscreenRtHalfRes = true,
+                    frameSkip30Fps = true,
+                    skipIntroLogos = true,
+                )
+                GpuTier.HIGH_TIER -> AppSettings(
                     guestResolution = GuestResolution.RES_720P,
                     msaaMode = MsaaMode.GAME_DEFAULT,
                     offscreenRtHalfRes = false,
@@ -267,21 +309,41 @@ data class AppSettings(
             if (!file.isFile) return defaults
             return runCatching {
                 val obj = JSONObject(file.readText(StandardCharsets.UTF_8))
+                val savedVersion = obj.optInt("settingsVersion", 1)
+                val touchMode = TouchControlMode.fromKey(obj.optString("touchMode", defaults.touchMode.key))
+                val globalOpacity = obj.optDouble("globalOpacity", DEFAULT_OPACITY.toDouble())
+                    .toFloat()
+                    .takeIf { !it.isNaN() }
+                    ?.coerceIn(MIN_OPACITY, MAX_OPACITY) ?: DEFAULT_OPACITY
+                val globalScale = obj.optDouble("globalScale", DEFAULT_SCALE.toDouble())
+                    .toFloat()
+                    .takeIf { !it.isNaN() }
+                    ?.coerceIn(MIN_SCALE, MAX_SCALE) ?: DEFAULT_SCALE
+                val skipIntroLogos = obj.optBoolean("skipIntroLogos", defaults.skipIntroLogos)
+                if (savedVersion < CURRENT_SETTINGS_VERSION) {
+                    val migrated = defaults.copy(
+                        touchMode = touchMode,
+                        globalOpacity = globalOpacity,
+                        globalScale = globalScale,
+                        skipIntroLogos = skipIntroLogos,
+                    )
+                    Log.i(
+                        LOG_TAG,
+                        "Migrated stf_settings.json v$savedVersion -> v$CURRENT_SETTINGS_VERSION " +
+                            "(video defaults refreshed for device, touch/intro preserved)",
+                    )
+                    migrated.save(context)
+                    return@runCatching migrated
+                }
                 val rawResKey = when {
                     obj.has("guestResolution") -> obj.optString("guestResolution")
                     obj.has("internalRenderScale") -> obj.optString("internalRenderScale")
                     else -> null
                 }
                 AppSettings(
-                    touchMode = TouchControlMode.fromKey(obj.optString("touchMode", defaults.touchMode.key)),
-                    globalOpacity = obj.optDouble("globalOpacity", DEFAULT_OPACITY.toDouble())
-                        .toFloat()
-                        .takeIf { !it.isNaN() }
-                        ?.coerceIn(MIN_OPACITY, MAX_OPACITY) ?: DEFAULT_OPACITY,
-                    globalScale = obj.optDouble("globalScale", DEFAULT_SCALE.toDouble())
-                        .toFloat()
-                        .takeIf { !it.isNaN() }
-                        ?.coerceIn(MIN_SCALE, MAX_SCALE) ?: DEFAULT_SCALE,
+                    touchMode = touchMode,
+                    globalOpacity = globalOpacity,
+                    globalScale = globalScale,
                     renderResolution = RenderResolution.fromKey(
                         obj.optString("renderResolution", defaults.renderResolution.key),
                     ),
@@ -294,7 +356,7 @@ data class AppSettings(
                     ) ?: defaults.screenMode,
                     offscreenRtHalfRes = obj.optBoolean("offscreenRtHalfRes", defaults.offscreenRtHalfRes),
                     frameSkip30Fps = obj.optBoolean("frameSkip30Fps", defaults.frameSkip30Fps),
-                    skipIntroLogos = obj.optBoolean("skipIntroLogos", defaults.skipIntroLogos),
+                    skipIntroLogos = skipIntroLogos,
                 )
             }.getOrDefault(defaults)
         }

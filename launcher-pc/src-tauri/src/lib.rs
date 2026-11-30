@@ -260,8 +260,9 @@ fn locate_game_executable() -> Option<PathBuf> {
 
     if let Ok(current_exe) = std::env::current_exe() {
         if let Some(exe_dir) = current_exe.parent() {
-            // Prioritize the freshly built workspace Release binary first, then fall back
-            // to a sibling stf_xbla.exe for standalone distribution packages.
+            // Check sibling stf_xbla.exe first for standalone distribution packages, then walk
+            // workspace ancestors for freshly built Release/RelWithDebInfo binaries.
+            candidates.push(exe_dir.join(exe_name));
             let mut ancestor = exe_dir.to_path_buf();
             for _ in 0..6 {
                 candidates.push(ancestor.join("out/build/win-amd64/Release").join(exe_name));
@@ -276,7 +277,6 @@ fn locate_game_executable() -> Option<PathBuf> {
                     break;
                 }
             }
-            candidates.push(exe_dir.join(exe_name));
         }
     }
 

@@ -15,10 +15,10 @@ object NativeTouchGamepad {
     const val AXIS_LEFT_TRIGGER = 4
     const val AXIS_RIGHT_TRIGGER = 5
 
-    // SDL_GamepadButton indices
-    const val BUTTON_SOUTH = 0 // Xbox A -> K (Kick)
-    const val BUTTON_EAST = 1  // Xbox B -> B (Barrier)
-    const val BUTTON_WEST = 2  // Xbox X -> P (Punch)
+    // SDL_GamepadButton indices (Sonic the Fighters XBLA default layout)
+    const val BUTTON_SOUTH = 0 // Xbox A -> P (Punch)
+    const val BUTTON_EAST = 1  // Xbox B -> K (Kick)
+    const val BUTTON_WEST = 2  // Xbox X -> B (Barrier)
     const val BUTTON_NORTH = 3 // Xbox Y
     const val BUTTON_BACK = 4
     const val BUTTON_GUIDE = 5

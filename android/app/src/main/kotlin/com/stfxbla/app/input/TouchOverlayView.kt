@@ -30,9 +30,9 @@ class TouchOverlayView(context: Context) : View(context) {
     }
 
     companion object {
-        private const val BIT_SOUTH = 1 shl NativeTouchGamepad.BUTTON_SOUTH // K
-        private const val BIT_EAST = 1 shl NativeTouchGamepad.BUTTON_EAST   // B
-        private const val BIT_WEST = 1 shl NativeTouchGamepad.BUTTON_WEST   // P
+        private const val BIT_SOUTH = 1 shl NativeTouchGamepad.BUTTON_SOUTH // Xbox A -> P (Punch)
+        private const val BIT_EAST = 1 shl NativeTouchGamepad.BUTTON_EAST   // Xbox B -> K (Kick)
+        private const val BIT_WEST = 1 shl NativeTouchGamepad.BUTTON_WEST   // Xbox X -> B (Barrier)
         private const val BIT_BACK = 1 shl NativeTouchGamepad.BUTTON_BACK
         private const val BIT_START = 1 shl NativeTouchGamepad.BUTTON_START
         private const val STICK_DEADZONE = 0.08f
@@ -45,13 +45,13 @@ class TouchOverlayView(context: Context) : View(context) {
         TouchLayoutManager.ID_BTN_B,
     )
     private val controlBitmasks = mapOf(
-        TouchLayoutManager.ID_BTN_P to BIT_WEST,
-        TouchLayoutManager.ID_BTN_K to BIT_SOUTH,
-        TouchLayoutManager.ID_BTN_B to BIT_EAST,
-        TouchLayoutManager.ID_BTN_PK to (BIT_WEST or BIT_SOUTH),
-        TouchLayoutManager.ID_BTN_PB to (BIT_WEST or BIT_EAST),
-        TouchLayoutManager.ID_BTN_KB to (BIT_SOUTH or BIT_EAST),
-        TouchLayoutManager.ID_BTN_PKB to (BIT_WEST or BIT_SOUTH or BIT_EAST),
+        TouchLayoutManager.ID_BTN_P to BIT_SOUTH,
+        TouchLayoutManager.ID_BTN_K to BIT_EAST,
+        TouchLayoutManager.ID_BTN_B to BIT_WEST,
+        TouchLayoutManager.ID_BTN_PK to (BIT_SOUTH or BIT_EAST),
+        TouchLayoutManager.ID_BTN_PB to (BIT_SOUTH or BIT_WEST),
+        TouchLayoutManager.ID_BTN_KB to (BIT_EAST or BIT_WEST),
+        TouchLayoutManager.ID_BTN_PKB to (BIT_SOUTH or BIT_EAST or BIT_WEST),
         TouchLayoutManager.ID_BTN_BACK to BIT_BACK,
         TouchLayoutManager.ID_BTN_START to BIT_START,
     )

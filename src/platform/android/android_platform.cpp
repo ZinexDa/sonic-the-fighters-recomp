@@ -212,16 +212,19 @@ rex::CLIArgList AndroidPlatform::BuildLaunchArgs(int argc, char** argv) {
     raw_args.emplace_back("--gpu.xenos.gamma_render_target_as_unorm16=false");
   }
   if (!incoming.Has("gpu.xenos.readback_memexport")) {
-    raw_args.emplace_back("--gpu.xenos.readback_memexport=true");
+    raw_args.emplace_back("--gpu.xenos.readback_memexport=false");
   }
   if (!incoming.Has("gpu.xenos.occlusion_query_enable")) {
     raw_args.emplace_back("--gpu.xenos.occlusion_query_enable=false");
   }
   if (!incoming.Has("gpu.xenos.clear_memory_page_state")) {
-    raw_args.emplace_back("--gpu.xenos.clear_memory_page_state=true");
+    raw_args.emplace_back("--gpu.xenos.clear_memory_page_state=false");
   }
   if (!incoming.Has("gpu.vulkan.log_debug_messages")) {
     raw_args.emplace_back("--gpu.vulkan.log_debug_messages=false");
+  }
+  if (!incoming.Has("gpu.vulkan.dynamic_rendering")) {
+    raw_args.emplace_back("--gpu.vulkan.dynamic_rendering=false");
   }
   if (!incoming.Has("ui.video_mode_width")) {
     raw_args.emplace_back("--ui.video_mode_width=1280");

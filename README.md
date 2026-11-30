@@ -90,4 +90,4 @@ The APK is output to `android/app/build/outputs/apk/debug/app-debug.apk`.
 
 - **[Player124413](https://github.com/player124413)** — Original upstream *Sonic the Fighters* static recompilation: **[player124413/fightersrecomp](https://github.com/player124413/fightersrecomp)**
 - **Sparkos The Wolf** & the **ReXGlue SDK** team — PowerPC-to-C++ recompilation toolkit and Xbox 360 / Xenos runtime
-- **Zinex ([ZinexDa](https://github.com/ZinexDa) - me lol)** — Android port (`arm64-v8a`), cross-platform hooks, Adreno/Mali Vulkan & `60 Hz` optimizations, custom-really-cool kotlin/tauri launchers, fighting-game touch controls, and GitHub Releases auto-updater
+- **Zinex ([ZinexDa](https://github.com/ZinexDa) - me lol)** — Android port (`arm64-v8a`), cross-platform hooks, Adreno/Mali Vulkan & `60 Hz` optimizations, custom-really-cool kotlin/tauri launchers, fighting-game touch controls, and GitHub Releases auto-updater wow

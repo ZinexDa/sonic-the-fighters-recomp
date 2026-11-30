@@ -39,13 +39,13 @@ class ControlIconRenderer(context: Context) {
     private val pngOverrides = mutableMapOf<String, Drawable>()
     private val themes = mapOf(
         TouchLayoutManager.ID_BTN_P to ButtonTheme(
-            "P", "X", 0xFF2882FF.toInt(), 0xFF0A2E80.toInt(), 0xFFB8E2FF.toInt(), 0xFF3CEBFF.toInt(), "touch_btn_p"
+            "P", "A", 0xFF2882FF.toInt(), 0xFF0A2E80.toInt(), 0xFFB8E2FF.toInt(), 0xFF3CEBFF.toInt(), "touch_btn_p"
         ),
         TouchLayoutManager.ID_BTN_K to ButtonTheme(
-            "K", "A", 0xFF25C86A.toInt(), 0xFF0B5C30.toInt(), 0xFFBDF7D4.toInt(), 0xFF56FF9F.toInt(), "touch_btn_k"
+            "K", "B", 0xFF25C86A.toInt(), 0xFF0B5C30.toInt(), 0xFFBDF7D4.toInt(), 0xFF56FF9F.toInt(), "touch_btn_k"
         ),
         TouchLayoutManager.ID_BTN_B to ButtonTheme(
-            "B", "B", 0xFFFF4D5A.toInt(), 0xFF8C1420.toInt(), 0xFFFFCBD0.toInt(), 0xFFFF7A85.toInt(), "touch_btn_b"
+            "B", "X", 0xFFFF4D5A.toInt(), 0xFF8C1420.toInt(), 0xFFFFCBD0.toInt(), 0xFFFF7A85.toInt(), "touch_btn_b"
         ),
         TouchLayoutManager.ID_BTN_PK to ButtonTheme(
             "P+K", null, 0xFF23B8FF.toInt(), 0xFF0D448F.toInt(), 0xFFB4F0FF.toInt(), 0xFF3CEBFF.toInt(), "touch_btn_pk"
