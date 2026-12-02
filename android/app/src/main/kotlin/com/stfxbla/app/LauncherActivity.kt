@@ -16,11 +16,9 @@ import com.stfxbla.app.data.AppSettings
 import com.stfxbla.app.data.GameDataImporter
 import com.stfxbla.app.data.ImportProgress
 import com.stfxbla.app.data.ImportResult
-import com.stfxbla.app.data.UpdateCheckResult
 import com.stfxbla.app.data.UpdateChecker
 import com.stfxbla.app.input.TouchLayoutManager
 import com.stfxbla.app.ui.LauncherModal
-import com.stfxbla.app.ui.UpdateUiState
 import com.stfxbla.app.ui.Y2kLauncherScreen
 import com.stfxbla.app.ui.applyImmersiveFullscreen
 import kotlinx.coroutines.Dispatchers
@@ -36,14 +34,11 @@ class LauncherActivity : ComponentActivity() {
     private var dataReady by mutableStateOf(false)
     private var settings by mutableStateOf(AppSettings())
     private var activeModal by mutableStateOf<LauncherModal>(LauncherModal.None)
-    private var updateUiState by mutableStateOf(UpdateUiState())
 
     private var launchAfterImport = false
-    private var startupUpdateChecked = false
     private var importJob: Job? = null
     private var refreshJob: Job? = null
     private var saveJob: Job? = null
-    private var updateJob: Job? = null
 
     private val safTreePicker = registerForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
@@ -62,7 +57,6 @@ class LauncherActivity : ComponentActivity() {
                 dataReady = dataReady,
                 settings = settings,
                 activeModal = activeModal,
-                updateUiState = updateUiState,
                 onPlayClick = ::handlePlayClick,
                 onOpenSettings = { activeModal = LauncherModal.Settings },
                 onOpenMultiplayer = { activeModal = LauncherModal.Multiplayer },
@@ -106,8 +100,7 @@ class LauncherActivity : ComponentActivity() {
                         ).show()
                     }
                 },
-                onCheckForUpdates = { checkForUpdates(silent = false) },
-                onDownloadAndInstallUpdate = ::downloadAndInstallUpdate,
+                onOpenReleasesPage = ::openReleasesPage,
                 onDismissModal = { activeModal = LauncherModal.None },
             )
         }
@@ -133,7 +126,6 @@ class LauncherActivity : ComponentActivity() {
         importJob?.cancel()
         refreshJob?.cancel()
         saveJob?.cancel()
-        updateJob?.cancel()
         super.onDestroy()
     }
 
@@ -146,101 +138,16 @@ class LauncherActivity : ComponentActivity() {
             }
             settings = loadedSettings
             dataReady = hasData
-            if (!startupUpdateChecked) {
-                startupUpdateChecked = true
-                updateUiState = updateUiState.copy(
-                    currentVersion = UpdateChecker.getCurrentVersion(appCtx),
-                )
-                checkForUpdates(silent = true)
-            }
         }
     }
 
-    private fun checkForUpdates(silent: Boolean) {
-        updateJob?.cancel()
-        val appCtx = applicationContext
-        updateJob = lifecycleScope.launch {
-            if (!silent) {
-                updateUiState = updateUiState.copy(
-                    checking = true,
-                    errorMessage = null,
-                    statusMessage = "Checking GitHub Releases...",
-                )
-            }
-            val result: UpdateCheckResult = UpdateChecker.checkForUpdates(appCtx)
-            if (result.errorMessage != null) {
-                if (!silent) {
-                    updateUiState = updateUiState.copy(
-                        checking = false,
-                        currentVersion = result.currentVersion,
-                        errorMessage = result.errorMessage,
-                        statusMessage = "Update check failed.",
-                    )
-                } else {
-                    updateUiState = updateUiState.copy(
-                        checking = false,
-                        currentVersion = result.currentVersion,
-                    )
-                }
-                return@launch
-            }
-            updateUiState = updateUiState.copy(
-                checking = false,
-                currentVersion = result.currentVersion,
-                latestVersion = result.latestVersion,
-                updateAvailable = result.updateAvailable,
-                releaseName = result.releaseName,
-                releaseNotes = result.releaseNotes,
-                assetName = result.assetName,
-                downloadUrl = result.downloadUrl,
-                errorMessage = null,
-                statusMessage = if (result.updateAvailable) {
-                    "Update available: v${result.latestVersion}"
-                } else {
-                    "Up to date (v${result.currentVersion})"
-                },
-            )
-        }
-    }
-
-    private fun downloadAndInstallUpdate() {
-        val url = updateUiState.downloadUrl
-        if (url.isBlank() || updateUiState.downloading) return
-        val fileName = updateUiState.assetName.ifBlank { "SonicTheFighters-update.apk" }
-        val appCtx = applicationContext
-        updateJob?.cancel()
-        updateJob = lifecycleScope.launch {
-            updateUiState = updateUiState.copy(
-                downloading = true,
-                downloadProgress = 0,
-                errorMessage = null,
-                statusMessage = "Downloading $fileName...",
-            )
-            runCatching {
-                UpdateChecker.downloadAndVerifyApk(appCtx, url, fileName) { pct ->
-                    updateUiState = updateUiState.copy(downloadProgress = pct)
-                }
-            }.onSuccess { apkFile ->
-                updateUiState = updateUiState.copy(
-                    downloading = false,
-                    downloadProgress = 100,
-                    statusMessage = "Downloaded $fileName. Launching installer...",
-                )
-                val started = UpdateChecker.installApk(this@LauncherActivity, apkFile)
-                if (!started) {
-                    Toast.makeText(
-                        this@LauncherActivity,
-                        "Allow 'Install unknown apps' for Sonic the Fighters, then tap Download & Install again.",
-                        Toast.LENGTH_LONG,
-                    ).show()
-                }
-            }.onFailure { err ->
-                updateUiState = updateUiState.copy(
-                    downloading = false,
-                    errorMessage = err.message ?: "Download failed",
-                    statusMessage = "Update download failed.",
-                )
-            }
+    private fun openReleasesPage() {
+        if (!UpdateChecker.openReleasesPage(this)) {
+            Toast.makeText(
+                this,
+                "No browser found. Visit ${UpdateChecker.RELEASES_URL}",
+                Toast.LENGTH_LONG,
+            ).show()
         }
     }
 

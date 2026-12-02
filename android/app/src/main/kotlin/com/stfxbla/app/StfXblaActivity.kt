@@ -132,6 +132,7 @@ class StfXblaActivity : SDLActivity() {
                 "msaa=${settings.msaaMode.key} [force_1x=${settings.msaaMode.force1x}], " +
                 "offscreen_rt_scale=$offscreenRtScale, " +
                 "frame_skip=${settings.frameSkip30Fps}, " +
+                "direct_rt_copy=${!settings.safeTextureResolve}, " +
                 "skip_intro_logos=${settings.skipIntroLogos}, " +
                 "cache=${cacheRootDir.absolutePath}, log.level=warn)",
         )
@@ -157,6 +158,7 @@ class StfXblaActivity : SDLActivity() {
             "--gpu.vulkan.host_draw_scale=1.0",
             "--gpu.vulkan.offscreen_rt_scale=$offscreenRtScale",
             "--gpu.vulkan.frame_skip=${settings.frameSkip30Fps}",
+            "--gpu.vulkan.direct_rt_copy=${!settings.safeTextureResolve}",
             "--stf.screen_mode=${settings.screenMode.key}",
             "--stf.skip_intro_logos=${settings.skipIntroLogos}",
             "--log.level=warn",

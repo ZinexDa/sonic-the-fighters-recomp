@@ -2,11 +2,9 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import launcherBg from "./assets/launcher_bg.jpg";
 import launcherLogo from "./assets/launcher_logo.png";
 import {
-  checkForUpdates,
   clearShaderCache,
   confirmAction,
   deleteGameData,
-  downloadUpdate,
   formatBytes,
   getGameStatus,
   importGameDir,
@@ -14,9 +12,8 @@ import {
   listMods,
   loadSettings,
   onGameStatus,
-  onUpdateProgress,
-  openDownloadedUpdate,
   openModsFolder,
+  openReleasesPage,
   pickGameFolder,
   saveSettings,
   validateGameDir,
@@ -40,8 +37,6 @@ import {
   type PageId,
   type ScreenMode,
   type SettingsTabId,
-  type UpdateCheckResult,
-  type UpdateDownloadResult,
 } from "./types";
 
 const SCREEN_MODE_OPTIONS: { value: ScreenMode; label: string; sub: string }[] = [
@@ -80,11 +75,6 @@ export default function App() {
   const [toast, setToast] = useState<{ text: string; isError: boolean } | null>(null);
   const [launchingGame, setLaunchingGame] = useState(false);
   const launchingRef = useRef(false);
-  const [updateCheck, setUpdateCheck] = useState<UpdateCheckResult | null>(null);
-  const [checkingUpdate, setCheckingUpdate] = useState(false);
-  const [downloadingUpdate, setDownloadingUpdate] = useState(false);
-  const [downloadProgress, setDownloadProgress] = useState(0);
-  const [downloadedUpdate, setDownloadedUpdate] = useState<UpdateDownloadResult | null>(null);
 
   const showToast = useCallback((text: string, isError = false) => {
     setToast({ text, isError });
@@ -113,7 +103,6 @@ export default function App() {
   useEffect(() => {
     let active = true;
     let unlisten: (() => void) | undefined;
-    let unlistenProgress: (() => void) | undefined;
 
     (async () => {
       try {
@@ -122,25 +111,10 @@ export default function App() {
         setSettings(loaded);
         setGameStatus(status);
         await refreshValidation(loaded.gameDataPath);
-
-        // Silent startup update check (5s timeout, never surfaces offline errors)
-        void checkForUpdates().then((res) => {
-          if (!active || res.errorMessage) return;
-          setUpdateCheck(res);
-        });
       } catch {
         // Browser preview fallback
       } finally {
         if (active) setReady(true);
-      }
-
-      try {
-        unlistenProgress = await onUpdateProgress((ev) => {
-          if (!active) return;
-          setDownloadProgress(ev.percent);
-        });
-      } catch {
-        // Ignore outside Tauri runtime
       }
 
       try {
@@ -163,7 +137,6 @@ export default function App() {
     return () => {
       active = false;
       if (unlisten) unlisten();
-      if (unlistenProgress) unlistenProgress();
     };
   }, [refreshValidation, showToast]);
 
@@ -460,7 +433,7 @@ export default function App() {
 
             {/* Bottom Centered Floating Version Label */}
             <div className="bottom-version-bar">
-              <div className="version-footer">v1.0 • Sonic the Fighters</div>
+              <div className="version-footer">v1.0.1 • Sonic the Fighters</div>
             </div>
           </>
         )}
@@ -893,31 +866,14 @@ export default function App() {
                         <span className="aero-section-title">
                           <span>UPDATES (GITHUB RELEASES)</span>
                         </span>
-                        <span
-                          className={`status-badge ${updateCheck?.updateAvailable ? "ready" : ""}`}
-                        >
-                          {updateCheck?.updateAvailable
-                            ? `v${updateCheck.latestVersion} AVAILABLE`
-                            : `v${updateCheck?.currentVersion ?? "1.0"}`}
-                        </span>
+                        <span className="status-badge">v1.0.1</span>
                       </div>
 
                       <div className="chips-row cols-2" style={{ alignItems: "center" }}>
                         <div>
-                          <div className="chip-title">
-                            Current: v{updateCheck?.currentVersion ?? "1.0"}
-                            {updateCheck?.latestVersion
-                              ? ` • Latest: v${updateCheck.latestVersion}`
-                              : ""}
-                          </div>
+                          <div className="chip-title">Current: v1.0.1</div>
                           <div className="chip-sub">
-                            {updateCheck?.errorMessage
-                              ? updateCheck.errorMessage
-                              : updateCheck?.updateAvailable
-                                ? `${updateCheck.releaseName || "New release"} ready to download`
-                                : updateCheck
-                                  ? "You are on the latest release."
-                                  : "Check GitHub Releases for updates."}
+                            github.com/ZinexDa/sonic-the-fighters-recomp/releases
                           </div>
                         </div>
 
@@ -925,84 +881,14 @@ export default function App() {
                           <button
                             type="button"
                             className="btn-aqua-secondary"
-                            disabled={checkingUpdate || downloadingUpdate}
                             onClick={() => {
-                              setCheckingUpdate(true);
-                              setDownloadedUpdate(null);
-                              void checkForUpdates()
-                                .then((res) => {
-                                  setUpdateCheck(res);
-                                  if (res.errorMessage) {
-                                    showToast(res.errorMessage, true);
-                                  } else if (res.updateAvailable) {
-                                    showToast(`Update v${res.latestVersion} available!`);
-                                  } else {
-                                    showToast(`Up to date (v${res.currentVersion}).`);
-                                  }
-                                })
-                                .catch((e) => showToast(String(e), true))
-                                .finally(() => setCheckingUpdate(false));
+                              void openReleasesPage().catch((e) => showToast(String(e), true));
                             }}
                           >
-                            {checkingUpdate ? "CHECKING..." : "CHECK FOR UPDATES"}
+                            OPEN GITHUB RELEASES
                           </button>
-
-                          {updateCheck?.updateAvailable && updateCheck.downloadUrl && !downloadedUpdate && (
-                            <button
-                              type="button"
-                              className="btn-aqua-secondary"
-                              disabled={downloadingUpdate}
-                              onClick={() => {
-                                setDownloadingUpdate(true);
-                                setDownloadProgress(0);
-                                void downloadUpdate(
-                                  updateCheck.downloadUrl,
-                                  updateCheck.assetName || "SonicTheFighters-win-update.zip",
-                                )
-                                  .then((res) => {
-                                    setDownloadedUpdate(res);
-                                    showToast(`Downloaded ${res.fileName} (${formatBytes(res.bytes)}).`);
-                                  })
-                                  .catch((e) => showToast(String(e), true))
-                                  .finally(() => setDownloadingUpdate(false));
-                              }}
-                            >
-                              {downloadingUpdate
-                                ? `DOWNLOADING ${downloadProgress}%`
-                                : `DOWNLOAD v${updateCheck.latestVersion}`}
-                            </button>
-                          )}
-
-                          {downloadedUpdate && (
-                            <button
-                              type="button"
-                              className="btn-aqua-secondary"
-                              onClick={() => {
-                                void openDownloadedUpdate(downloadedUpdate.filePath).catch((e) =>
-                                  showToast(String(e), true),
-                                );
-                              }}
-                            >
-                              OPEN / INSTALL UPDATE
-                            </button>
-                          )}
                         </div>
                       </div>
-
-                      {updateCheck?.releaseNotes && (
-                        <p className="body-copy" style={{ marginTop: "8px", whiteSpace: "pre-wrap" }}>
-                          {updateCheck.releaseNotes.slice(0, 260)}
-                        </p>
-                      )}
-
-                      {downloadingUpdate && (
-                        <div className="update-progress-track">
-                          <div
-                            className="update-progress-fill"
-                            style={{ width: `${downloadProgress}%` }}
-                          />
-                        </div>
-                      )}
                     </div>
                   </div>
                 )}

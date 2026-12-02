@@ -58,7 +58,7 @@ enum class MsaaMode(
     val subtitle: String,
     val force1x: Boolean,
 ) {
-    GAME_DEFAULT("game", "EXPERIMENTAL (2x/4x MSAA)", "May freeze animated textures", false),
+    GAME_DEFAULT("game", "EXPERIMENTAL (2x/4x MSAA)", "May freeze textures or fail on low-end GPUs", false),
     OFF_1X("1x", "1x OFF (FAST)", "Recommended for animated stages", true);
 
     companion object {
@@ -96,6 +96,7 @@ data class AppSettings(
     val screenMode: ScreenMode = ScreenMode.WIDE_16_9,
     val offscreenRtHalfRes: Boolean = false,
     val frameSkip30Fps: Boolean = false,
+    val safeTextureResolve: Boolean = false,
     val skipIntroLogos: Boolean = true,
 ) {
     fun save(context: Context) {
@@ -116,6 +117,7 @@ data class AppSettings(
                 put("screenMode", sanitized.screenMode.key)
                 put("offscreenRtHalfRes", sanitized.offscreenRtHalfRes)
                 put("frameSkip30Fps", sanitized.frameSkip30Fps)
+                put("safeTextureResolve", sanitized.safeTextureResolve)
                 put("skipIntroLogos", sanitized.skipIntroLogos)
             }
             file.writeText(json.toString(2), StandardCharsets.UTF_8)
@@ -134,7 +136,7 @@ data class AppSettings(
         const val DEFAULT_SCALE = 1.00f
 
         private const val SETTINGS_FILENAME = "stf_settings.json"
-        private const val CURRENT_SETTINGS_VERSION = 2
+        private const val CURRENT_SETTINGS_VERSION = 3
 
         enum class GpuTier {
             LOW_TIER,
@@ -244,6 +246,7 @@ data class AppSettings(
                         renderer.contains("adreno 50") ||
                         renderer.contains("mali-g52") ||
                         renderer.contains("mali-g57") ||
+                        renderer.contains("mali-g71") ||
                         renderer.contains("powervr") ||
                         socModel.contains("sm6225") ||
                         socModel.contains("sm6115") ||
@@ -284,6 +287,7 @@ data class AppSettings(
                     msaaMode = MsaaMode.OFF_1X,
                     offscreenRtHalfRes = true,
                     frameSkip30Fps = true,
+                    safeTextureResolve = true,
                     skipIntroLogos = true,
                 )
                 GpuTier.MID_TIER -> AppSettings(
@@ -291,6 +295,7 @@ data class AppSettings(
                     msaaMode = MsaaMode.OFF_1X,
                     offscreenRtHalfRes = true,
                     frameSkip30Fps = true,
+                    safeTextureResolve = false,
                     skipIntroLogos = true,
                 )
                 GpuTier.HIGH_TIER -> AppSettings(
@@ -298,6 +303,7 @@ data class AppSettings(
                     msaaMode = MsaaMode.GAME_DEFAULT,
                     offscreenRtHalfRes = false,
                     frameSkip30Fps = false,
+                    safeTextureResolve = false,
                     skipIntroLogos = true,
                 )
             }
@@ -356,6 +362,7 @@ data class AppSettings(
                     ) ?: defaults.screenMode,
                     offscreenRtHalfRes = obj.optBoolean("offscreenRtHalfRes", defaults.offscreenRtHalfRes),
                     frameSkip30Fps = obj.optBoolean("frameSkip30Fps", defaults.frameSkip30Fps),
+                    safeTextureResolve = obj.optBoolean("safeTextureResolve", defaults.safeTextureResolve),
                     skipIntroLogos = skipIntroLogos,
                 )
             }.getOrDefault(defaults)

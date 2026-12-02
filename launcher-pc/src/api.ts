@@ -7,9 +7,6 @@ import type {
   GameDirValidation,
   GameStatusEvent,
   ModsListing,
-  UpdateCheckResult,
-  UpdateDownloadResult,
-  UpdateProgressEvent,
 } from "./types";
 
 export async function loadSettings(): Promise<AppSettings> {
@@ -69,25 +66,8 @@ export function onGameStatus(cb: (event: GameStatusEvent) => void): Promise<Unli
   return listen<GameStatusEvent>("game-status", (e) => cb(e.payload));
 }
 
-export async function checkForUpdates(): Promise<UpdateCheckResult> {
-  return invoke<UpdateCheckResult>("check_for_updates");
-}
-
-export async function downloadUpdate(
-  downloadUrl: string,
-  fileName: string,
-): Promise<UpdateDownloadResult> {
-  return invoke<UpdateDownloadResult>("download_update", { downloadUrl, fileName });
-}
-
-export async function openDownloadedUpdate(filePath: string): Promise<void> {
-  return invoke<void>("open_downloaded_update", { filePath });
-}
-
-export function onUpdateProgress(
-  cb: (event: UpdateProgressEvent) => void,
-): Promise<UnlistenFn> {
-  return listen<UpdateProgressEvent>("update-progress", (e) => cb(e.payload));
+export async function openReleasesPage(): Promise<void> {
+  return invoke<void>("open_releases_page");
 }
 
 export function formatBytes(bytes: number): string {

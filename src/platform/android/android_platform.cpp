@@ -241,6 +241,9 @@ rex::CLIArgList AndroidPlatform::BuildLaunchArgs(int argc, char** argv) {
   if (!incoming.Has("gpu.vulkan.frame_skip")) {
     raw_args.emplace_back("--gpu.vulkan.frame_skip=false");
   }
+  if (!incoming.Has("gpu.vulkan.direct_rt_copy")) {
+    raw_args.emplace_back("--gpu.vulkan.direct_rt_copy=true");
+  }
 #ifdef NDEBUG
   if (!incoming.Has("log.level")) {
     raw_args.emplace_back("--log.level=warn");

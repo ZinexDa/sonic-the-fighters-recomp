@@ -29,31 +29,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   windowFullscreen: true,
 };
 
-export interface UpdateCheckResult {
-  currentVersion: string;
-  latestVersion: string;
-  updateAvailable: boolean;
-  releaseName: string;
-  releaseNotes: string;
-  htmlUrl: string;
-  assetName: string;
-  downloadUrl: string;
-  assetSizeBytes: number;
-  errorMessage: string | null;
-}
-
-export interface UpdateProgressEvent {
-  percent: number;
-  downloadedBytes: number;
-  totalBytes: number;
-}
-
-export interface UpdateDownloadResult {
-  filePath: string;
-  fileName: string;
-  bytes: number;
-}
-
 export interface GameDirValidation {
   valid: boolean;
   resolvedPath: string;

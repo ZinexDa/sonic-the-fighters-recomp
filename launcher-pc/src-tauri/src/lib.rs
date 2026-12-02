@@ -1,17 +1,13 @@
-use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State};
-use tokio::io::AsyncWriteExt;
 use tokio::sync::Mutex;
 
 static GAME_LAUNCH_ACTIVE: AtomicBool = AtomicBool::new(false);
 
-const GITHUB_REPO: &str = "ZinexDA/sonic-the-fighters-recomp";
-const LAUNCHER_USER_AGENT: &str = "SonicTheFighters-Launcher/1.0";
+const GITHUB_RELEASES_URL: &str = "https://github.com/ZinexDa/sonic-the-fighters-recomp/releases";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -110,37 +106,6 @@ pub struct ModEntry {
 pub struct ModsListing {
     pub mods_dir: String,
     pub mods: Vec<ModEntry>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UpdateCheckResult {
-    pub current_version: String,
-    pub latest_version: String,
-    pub update_available: bool,
-    pub release_name: String,
-    pub release_notes: String,
-    pub html_url: String,
-    pub asset_name: String,
-    pub download_url: String,
-    pub asset_size_bytes: u64,
-    pub error_message: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UpdateProgressEvent {
-    pub percent: u8,
-    pub downloaded_bytes: u64,
-    pub total_bytes: u64,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UpdateDownloadResult {
-    pub file_path: String,
-    pub file_name: String,
-    pub bytes: u64,
 }
 
 struct RunningGameState {
@@ -748,351 +713,35 @@ async fn open_mods_folder(app: AppHandle) -> Result<String, String> {
     Ok(mods_dir.to_string_lossy().to_string())
 }
 
-fn parse_semver(raw: &str) -> (u64, u64, u64) {
-    let stripped = raw
-        .trim()
-        .trim_start_matches(['v', 'V'])
-        .split(['-', '+'])
-        .next()
-        .unwrap_or("0.0.0");
-    let mut parts = stripped.split('.');
-    let major = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
-    let minor = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
-    let patch = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
-    (major, minor, patch)
-}
-
 #[tauri::command]
-async fn check_for_updates() -> Result<UpdateCheckResult, String> {
-    let current_version = env!("CARGO_PKG_VERSION").to_string();
-    let endpoint = format!("https://api.github.com/repos/{GITHUB_REPO}/releases/latest");
-
-    let client = match reqwest::Client::builder()
-        .user_agent(LAUNCHER_USER_AGENT)
-        .redirect(reqwest::redirect::Policy::limited(10))
-        .timeout(Duration::from_secs(5))
-        .build()
-    {
-        Ok(c) => c,
-        Err(e) => {
-            return Ok(UpdateCheckResult {
-                current_version: current_version.clone(),
-                latest_version: current_version,
-                update_available: false,
-                release_name: String::new(),
-                release_notes: String::new(),
-                html_url: String::new(),
-                asset_name: String::new(),
-                download_url: String::new(),
-                asset_size_bytes: 0,
-                error_message: Some(format!("HTTP client error: {e}")),
-            });
-        }
-    };
-
-    let resp = match client
-        .get(&endpoint)
-        .header(reqwest::header::ACCEPT, "application/vnd.github+json")
-        .send()
-        .await
-    {
-        Ok(r) => r,
-        Err(e) => {
-            return Ok(UpdateCheckResult {
-                current_version: current_version.clone(),
-                latest_version: current_version,
-                update_available: false,
-                release_name: String::new(),
-                release_notes: String::new(),
-                html_url: String::new(),
-                asset_name: String::new(),
-                download_url: String::new(),
-                asset_size_bytes: 0,
-                error_message: Some(format!("Network error: {e}")),
-            });
-        }
-    };
-
-    if resp.status() == reqwest::StatusCode::NOT_FOUND {
-        return Ok(UpdateCheckResult {
-            current_version: current_version.clone(),
-            latest_version: current_version,
-            update_available: false,
-            release_name: String::new(),
-            release_notes: String::new(),
-            html_url: String::new(),
-            asset_name: String::new(),
-            download_url: String::new(),
-            asset_size_bytes: 0,
-            error_message: None,
-        });
-    }
-
-    if !resp.status().is_success() {
-        return Ok(UpdateCheckResult {
-            current_version: current_version.clone(),
-            latest_version: current_version,
-            update_available: false,
-            release_name: String::new(),
-            release_notes: String::new(),
-            html_url: String::new(),
-            asset_name: String::new(),
-            download_url: String::new(),
-            asset_size_bytes: 0,
-            error_message: Some(format!("HTTP {} from update server", resp.status())),
-        });
-    }
-
-    let json: serde_json::Value = match resp.json().await {
-        Ok(v) => v,
-        Err(e) => {
-            return Ok(UpdateCheckResult {
-                current_version: current_version.clone(),
-                latest_version: current_version,
-                update_available: false,
-                release_name: String::new(),
-                release_notes: String::new(),
-                html_url: String::new(),
-                asset_name: String::new(),
-                download_url: String::new(),
-                asset_size_bytes: 0,
-                error_message: Some(format!("Invalid release JSON: {e}")),
-            });
-        }
-    };
-
-    let tag_raw = json
-        .get("tag_name")
-        .and_then(|v| v.as_str())
-        .filter(|s| !s.trim().is_empty())
-        .or_else(|| json.get("name").and_then(|v| v.as_str()))
-        .unwrap_or(&current_version);
-    let latest_version = tag_raw
-        .trim()
-        .trim_start_matches(['v', 'V'])
-        .to_string();
-    let release_name = json
-        .get("name")
-        .and_then(|v| v.as_str())
-        .unwrap_or(tag_raw)
-        .to_string();
-    let release_notes = json
-        .get("body")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
-    let html_url = json
-        .get("html_url")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
-
-    let mut matched_asset: Option<(String, String, u64)> = None;
-    let mut fallback_asset: Option<(String, String, u64)> = None;
-    if let Some(assets) = json.get("assets").and_then(|v| v.as_array()) {
-        for asset in assets {
-            let name = asset
-                .get("name")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let url = asset
-                .get("browser_download_url")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let size = asset.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
-            if url.is_empty() {
-                continue;
-            }
-            let lower = name.to_lowercase();
-            let is_win_ext = lower.ends_with(".exe") || lower.ends_with(".zip");
-            if is_win_ext
-                && (lower.contains("win") || lower.contains("windows") || lower.contains("pc"))
-            {
-                matched_asset = Some((name, url, size));
-                break;
-            }
-            if is_win_ext && fallback_asset.is_none() {
-                fallback_asset = Some((name, url, size));
-            }
-        }
-    }
-
-    let (asset_name, download_url, asset_size_bytes) =
-        matched_asset.or(fallback_asset).unwrap_or_default();
-    let update_available = parse_semver(&latest_version) > parse_semver(&current_version);
-
-    Ok(UpdateCheckResult {
-        current_version,
-        latest_version,
-        update_available,
-        release_name,
-        release_notes,
-        html_url,
-        asset_name,
-        download_url,
-        asset_size_bytes,
-        error_message: None,
-    })
-}
-
-#[tauri::command]
-async fn download_update(
-    app: AppHandle,
-    download_url: String,
-    file_name: String,
-) -> Result<UpdateDownloadResult, String> {
-    let updates_dir = app_data_root(&app)?.join("updates");
-    tokio::fs::create_dir_all(&updates_dir)
-        .await
-        .map_err(|e| format!("Failed to create updates directory: {e}"))?;
-
-    let safe_name: String = file_name
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_' {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    let final_name = if safe_name.is_empty() {
-        "SonicTheFighters-update.zip".to_string()
-    } else {
-        safe_name
-    };
-    let target_path = updates_dir.join(&final_name);
-    let temp_path = updates_dir.join(format!("{final_name}.part"));
-
-    let client = reqwest::Client::builder()
-        .user_agent(LAUNCHER_USER_AGENT)
-        .redirect(reqwest::redirect::Policy::limited(10))
-        .timeout(Duration::from_secs(120))
-        .build()
-        .map_err(|e| format!("Failed to build HTTP client: {e}"))?;
-
-    let resp = client
-        .get(&download_url)
-        .header(reqwest::header::ACCEPT, "application/octet-stream")
-        .send()
-        .await
-        .map_err(|e| format!("Download request failed: {e}"))?;
-
-    if !resp.status().is_success() {
-        return Err(format!("Download failed with HTTP {}", resp.status()));
-    }
-
-    let total_bytes = resp.content_length().unwrap_or(0);
-    let mut file = tokio::fs::File::create(&temp_path)
-        .await
-        .map_err(|e| format!("Failed to create {}: {e}", temp_path.display()))?;
-
-    let mut downloaded_bytes: u64 = 0;
-    let mut last_percent: u8 = 0;
-    let mut stream = resp.bytes_stream();
-    while let Some(chunk) = stream.next().await {
-        let bytes = chunk.map_err(|e| format!("Stream read error: {e}"))?;
-        file.write_all(&bytes)
-            .await
-            .map_err(|e| format!("File write error: {e}"))?;
-        downloaded_bytes = downloaded_bytes.saturating_add(bytes.len() as u64);
-        let pct = if total_bytes > 0 {
-            ((downloaded_bytes * 100) / total_bytes).min(100) as u8
-        } else {
-            0
-        };
-        if pct != last_percent || total_bytes == 0 {
-            last_percent = pct;
-            let _ = app.emit(
-                "update-progress",
-                UpdateProgressEvent {
-                    percent: pct,
-                    downloaded_bytes,
-                    total_bytes,
-                },
-            );
-        }
-    }
-    file.flush()
-        .await
-        .map_err(|e| format!("Failed to flush update file: {e}"))?;
-    drop(file);
-
-    if downloaded_bytes == 0 {
-        let _ = tokio::fs::remove_file(&temp_path).await;
-        return Err("Downloaded update file is empty.".to_string());
-    }
-
-    if target_path.exists() {
-        let _ = tokio::fs::remove_file(&target_path).await;
-    }
-    tokio::fs::rename(&temp_path, &target_path)
-        .await
-        .map_err(|e| format!("Failed to finalize {}: {e}", target_path.display()))?;
-
-    let _ = app.emit(
-        "update-progress",
-        UpdateProgressEvent {
-            percent: 100,
-            downloaded_bytes,
-            total_bytes: total_bytes.max(downloaded_bytes),
-        },
-    );
-
-    Ok(UpdateDownloadResult {
-        file_path: target_path.to_string_lossy().to_string(),
-        file_name: final_name,
-        bytes: downloaded_bytes,
-    })
-}
-
-#[tauri::command]
-async fn open_downloaded_update(file_path: String) -> Result<(), String> {
-    let path = PathBuf::from(&file_path);
-    if !path.is_file() {
-        return Err(format!("Update file not found: {}", path.display()));
-    }
-
+async fn open_releases_page() -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
-        let is_exe = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| e.eq_ignore_ascii_case("exe"));
-        if is_exe {
-            tokio::process::Command::new(&path)
-                .spawn()
-                .map_err(|e| format!("Failed to launch installer: {e}"))?;
-        } else {
-            tokio::process::Command::new("explorer")
-                .arg(format!("/select,{}", path.display()))
-                .spawn()
-                .map_err(|e| format!("Failed to open Explorer: {e}"))?;
-        }
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        tokio::process::Command::new("cmd")
+            .args(["/C", "start", "", GITHUB_RELEASES_URL])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map_err(|e| format!("Failed to open browser: {e}"))?;
     }
     #[cfg(target_os = "macos")]
     {
         tokio::process::Command::new("open")
-            .arg("-R")
-            .arg(&path)
+            .arg(GITHUB_RELEASES_URL)
             .spawn()
-            .map_err(|e| format!("Failed to open Finder: {e}"))?;
+            .map_err(|e| format!("Failed to open browser: {e}"))?;
     }
     #[cfg(all(unix, not(target_os = "macos")))]
     {
-        if let Some(parent) = path.parent() {
-            tokio::process::Command::new("xdg-open")
-                .arg(parent)
-                .spawn()
-                .map_err(|e| format!("Failed to open file manager: {e}"))?;
-        }
+        tokio::process::Command::new("xdg-open")
+            .arg(GITHUB_RELEASES_URL)
+            .spawn()
+            .map_err(|e| format!("Failed to open browser: {e}"))?;
     }
 
     Ok(())
 }
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1109,9 +758,7 @@ pub fn run() {
             get_game_status,
             list_mods,
             open_mods_folder,
-            check_for_updates,
-            download_update,
-            open_downloaded_update,
+            open_releases_page,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Sonic the Fighters PC Launcher");

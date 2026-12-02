@@ -121,6 +121,10 @@ private val FrameSkipOptions = listOf(
     false to ("OFF (60 FPS)" to "Render every frame"),
     true to ("ON (30 FPS)" to "Full speed, RTT-safe skip"),
 )
+private val SafeTextureResolveOptions = listOf(
+    true to ("ON (FIX GLITCHES)" to "Standard CPU-safe texture resolve"),
+    false to ("OFF (FAST DIRECT)" to "Direct GPU RT-to-texture copy"),
+)
 private val SkipIntroOptions = listOf(
     true to ("ON (FAST BOOT)" to "Skip SEGA / CRI logos"),
     false to ("OFF (ORIGINAL)" to "Show boot splash logos"),
@@ -136,21 +140,6 @@ private val ChipSelectedSubText = Color(0xFFD6F5FF)
 private val ChipUnselectedSubText = Color(0xFF85A5CE)
 private val ChipSelectedBorder = CyanGlow
 private val ChipUnselectedBorder = Color(0x777EA6DA)
-
-data class UpdateUiState(
-    val currentVersion: String = "1.0",
-    val latestVersion: String = "",
-    val updateAvailable: Boolean = false,
-    val releaseName: String = "",
-    val releaseNotes: String = "",
-    val assetName: String = "",
-    val downloadUrl: String = "",
-    val checking: Boolean = false,
-    val downloading: Boolean = false,
-    val downloadProgress: Int = 0,
-    val statusMessage: String = "Tap Check for Updates",
-    val errorMessage: String? = null,
-)
 
 private enum class SettingsTab(val label: String) {
     VIDEO("VIDEO"),
@@ -301,7 +290,6 @@ fun Y2kLauncherScreen(
     dataReady: Boolean,
     settings: AppSettings,
     activeModal: LauncherModal,
-    updateUiState: UpdateUiState = UpdateUiState(),
     onPlayClick: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenMultiplayer: () -> Unit,
@@ -312,8 +300,7 @@ fun Y2kLauncherScreen(
     onSettingsChanged: (AppSettings) -> Unit,
     onEditControlsLayout: () -> Unit,
     onResetSettingsAndLayout: () -> Unit,
-    onCheckForUpdates: () -> Unit = {},
-    onDownloadAndInstallUpdate: () -> Unit = {},
+    onOpenReleasesPage: () -> Unit = {},
     onDismissModal: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -438,7 +425,7 @@ fun Y2kLauncherScreen(
                     Y2kArcadeButton(
                         variant = ArcadeButtonVariant.SEGA_BLUE,
                         title = "SETTINGS",
-                        badgeText = if (updateUiState.updateAvailable) "UPDATE READY" else "VIDEO & TOUCH",
+                        badgeText = "VIDEO & TOUCH",
                         modifier = Modifier
                             .weight(1.0f)
                             .fillMaxWidth()
@@ -483,7 +470,7 @@ fun Y2kLauncherScreen(
 
             // Clean floating version label centered at the bottom edge (no box/border)
             Text(
-                text = "v1.0 • Sonic the Fighters",
+                text = "v1.0.1 • Sonic the Fighters",
                 style = TextStyle(
                     color = Color(0xFFD6E6FA),
                     fontSize = 11.5.sp,
@@ -520,15 +507,13 @@ fun Y2kLauncherScreen(
                     LauncherModalContent(
                         modal = activeModal,
                         settings = settings,
-                        updateUiState = updateUiState,
                         unpackedPath = unpackedPath,
                         onSelectGameFolderForPlay = onSelectGameFolderForPlay,
                         onCancelImport = onCancelImport,
                         onSettingsChanged = onSettingsChanged,
                         onEditControlsLayout = onEditControlsLayout,
                         onResetSettingsAndLayout = onResetSettingsAndLayout,
-                        onCheckForUpdates = onCheckForUpdates,
-                        onDownloadAndInstallUpdate = onDownloadAndInstallUpdate,
+                        onOpenReleasesPage = onOpenReleasesPage,
                         onDismissModal = onDismissModal,
                     )
                 }
@@ -782,15 +767,13 @@ private fun Y2kArcadeButton(
 private fun LauncherModalContent(
     modal: LauncherModal,
     settings: AppSettings,
-    updateUiState: UpdateUiState,
     unpackedPath: String,
     onSelectGameFolderForPlay: () -> Unit,
     onCancelImport: () -> Unit,
     onSettingsChanged: (AppSettings) -> Unit,
     onEditControlsLayout: () -> Unit,
     onResetSettingsAndLayout: () -> Unit,
-    onCheckForUpdates: () -> Unit,
-    onDownloadAndInstallUpdate: () -> Unit,
+    onOpenReleasesPage: () -> Unit,
     onDismissModal: () -> Unit,
 ) {
     when (modal) {
@@ -877,12 +860,10 @@ private fun LauncherModalContent(
 
         LauncherModal.Settings -> SettingsModalCard(
             settings = settings,
-            updateUiState = updateUiState,
             onSettingsChanged = onSettingsChanged,
             onEditControlsLayout = onEditControlsLayout,
             onResetSettingsAndLayout = onResetSettingsAndLayout,
-            onCheckForUpdates = onCheckForUpdates,
-            onDownloadAndInstallUpdate = onDownloadAndInstallUpdate,
+            onOpenReleasesPage = onOpenReleasesPage,
             onDismiss = onDismissModal,
         )
 
@@ -965,12 +946,10 @@ private fun LauncherModalContent(
 @Composable
 private fun SettingsModalCard(
     settings: AppSettings,
-    updateUiState: UpdateUiState,
     onSettingsChanged: (AppSettings) -> Unit,
     onEditControlsLayout: () -> Unit,
     onResetSettingsAndLayout: () -> Unit,
-    onCheckForUpdates: () -> Unit,
-    onDownloadAndInstallUpdate: () -> Unit,
+    onOpenReleasesPage: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var selectedTab by remember { mutableStateOf(SettingsTab.VIDEO) }
@@ -1138,6 +1117,25 @@ private fun SettingsModalCard(
                             }
                         }
                     }
+
+                    item(key = "safe_texture_resolve") {
+                        SettingsSectionHeader("SAFE TEXTURE RESOLVE")
+                        Spacer(modifier = Modifier.height(5.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            SafeTextureResolveOptions.forEach { (safeResolve, labels) ->
+                                SettingsOptionChip(
+                                    label = labels.first,
+                                    subtitle = labels.second,
+                                    selected = settings.safeTextureResolve == safeResolve,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { onSettingsChanged(settings.copy(safeTextureResolve = safeResolve)) },
+                                )
+                            }
+                        }
+                    }
                 }
 
                 SettingsTab.CONTROLS -> {
@@ -1234,77 +1232,34 @@ private fun SettingsModalCard(
                     item(key = "updates") {
                         SettingsSectionHeader("UPDATES (GITHUB RELEASES)")
                         Spacer(modifier = Modifier.height(5.dp))
-                        Column(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(ChipUnselectedBg, ChipShape)
                                 .border(1.dp, ChipUnselectedBorder, ChipShape)
                                 .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                    Text(
-                                        text = "Current: v${updateUiState.currentVersion}" +
-                                            if (updateUiState.latestVersion.isNotBlank()) {
-                                                "  •  Latest: v${updateUiState.latestVersion}"
-                                            } else {
-                                                ""
-                                            },
-                                        color = Color.White,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                    Text(
-                                        text = updateUiState.errorMessage ?: updateUiState.statusMessage,
-                                        color = if (updateUiState.errorMessage != null) {
-                                            Color(0xFFFF9CA5)
-                                        } else if (updateUiState.updateAvailable) {
-                                            Color(0xFF7BFFBE)
-                                        } else {
-                                            ChipUnselectedSubText
-                                        },
-                                        fontSize = 11.sp,
-                                    )
-                                }
-                                Y2kActionChipButton(
-                                    label = if (updateUiState.checking) "CHECKING..." else "CHECK FOR UPDATES",
-                                    fillColor = Color(0xFF1A469B),
-                                    borderColor = Color(0xFF7BEFFF),
-                                    onClick = { if (!updateUiState.checking) onCheckForUpdates() },
-                                )
-                            }
-
-                            if (updateUiState.releaseNotes.isNotBlank()) {
-                                Spacer(modifier = Modifier.height(6.dp))
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                 Text(
-                                    text = updateUiState.releaseNotes.take(220),
-                                    color = Color(0xFFCFE2FA),
+                                    text = "Current: v1.0.1",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = "github.com/ZinexDa/sonic-the-fighters-recomp/releases",
+                                    color = ChipUnselectedSubText,
                                     fontSize = 11.sp,
-                                    maxLines = 3,
                                 )
                             }
-
-                            if (updateUiState.downloading) {
-                                Spacer(modifier = Modifier.height(6.dp))
-                                LinearProgressIndicator(
-                                    progress = { updateUiState.downloadProgress / 100f },
-                                    modifier = Modifier.fillMaxWidth().height(6.dp),
-                                    color = Color(0xFF3CEBFF),
-                                    trackColor = Color(0xFF10244E),
-                                )
-                            } else if (updateUiState.updateAvailable && updateUiState.downloadUrl.isNotBlank()) {
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Y2kActionChipButton(
-                                    label = "DOWNLOAD & INSTALL v${updateUiState.latestVersion}",
-                                    fillColor = Color(0xFF0E6E46),
-                                    borderColor = Color(0xFF7BFFBE),
-                                    onClick = onDownloadAndInstallUpdate,
-                                )
-                            }
+                            Y2kActionChipButton(
+                                label = "OPEN GITHUB RELEASES",
+                                fillColor = Color(0xFF1A469B),
+                                borderColor = Color(0xFF7BEFFF),
+                                onClick = onOpenReleasesPage,
+                            )
                         }
                     }
 
