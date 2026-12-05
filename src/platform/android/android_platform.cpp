@@ -5,11 +5,15 @@
 
 #include <atomic>
 #include <charconv>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include <unistd.h>
 
 #include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_system.h>
@@ -79,15 +83,47 @@ bool HasDefaultXex(const std::filesystem::path& dir) {
          !ec;
 }
 
+std::mutex g_session_log_mutex;
+std::string g_session_log_path;
+
 }  // namespace
 
 AndroidPlatform::RuntimeScope::RuntimeScope() {
+  // Change working directory into writable app storage so any relative log files land there
+  // instead of read-only `/`.
+  const std::string base_dir = ResolveWritableBaseDir();
+  EnsureDirectoryExists(base_dir);
+  (void)::chdir(base_dir.c_str());
+
   // Ensure finger taps forwarded through SDLSurface always synthesize SDL mouse events
   // for ReXGlue's ImGui system dialogs (XamShowMessageBoxUIEx) without echo loops.
   SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "1");
   SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
   rex::memory::AndroidInitialize();
   rex::platform::AndroidInitialize();
+}
+
+void AndroidPlatform::AppendSessionLog(std::string_view line) {
+  std::lock_guard<std::mutex> lock(g_session_log_mutex);
+  std::string path = g_session_log_path;
+  if (path.empty()) {
+    if (const char* env_path = std::getenv("STF_SESSION_LOG_PATH");
+        env_path && env_path[0] != '\0') {
+      path = env_path;
+    } else {
+      return;
+    }
+  }
+  if (std::FILE* f = std::fopen(path.c_str(), "a")) {
+    if (!line.empty()) {
+      (void)std::fwrite(line.data(), 1, line.size(), f);
+    }
+    if (line.empty() || line.back() != '\n') {
+      (void)std::fputc('\n', f);
+    }
+    (void)std::fflush(f);
+    (void)std::fclose(f);
+  }
 }
 
 AndroidPlatform::RuntimeScope::~RuntimeScope() {
@@ -244,6 +280,43 @@ rex::CLIArgList AndroidPlatform::BuildLaunchArgs(int argc, char** argv) {
   if (!incoming.Has("gpu.vulkan.direct_rt_copy")) {
     raw_args.emplace_back("--gpu.vulkan.direct_rt_copy=true");
   }
+  // ReXGlue 0.11.0 uses `--log.file=true` (bool) and `--log.file_name=<abs_path>` (string).
+  // Normalize any legacy `--log.file=/path/...` argument into both settings.
+  std::string session_log_path;
+  if (auto provided_name = incoming.Get("log.file_name");
+      provided_name.has_value() && !provided_name->empty()) {
+    session_log_path.assign(*provided_name);
+  } else if (auto provided_file = incoming.Get("log.file");
+             provided_file.has_value() && provided_file->find('/') != std::string_view::npos) {
+    session_log_path.assign(*provided_file);
+    for (auto it = raw_args.begin(); it != raw_args.end();) {
+      if (it->starts_with("--log.file=")) {
+        it = raw_args.erase(it);
+      } else {
+        ++it;
+      }
+    }
+  } else {
+    EnsureDirectoryExists(base_dir);
+    session_log_path = JoinUnixPath(base_dir, "stf_log.txt");
+  }
+  EnsureDirectoryExists(std::filesystem::path(session_log_path).parent_path().string());
+  {
+    std::lock_guard<std::mutex> lock(g_session_log_mutex);
+    g_session_log_path = session_log_path;
+  }
+  (void)::setenv("STF_SESSION_LOG_PATH", session_log_path.c_str(), 1);
+  if (!incoming.Has("log.file") ||
+      (incoming.Get("log.file").has_value() &&
+       incoming.Get("log.file")->find('/') != std::string_view::npos)) {
+    raw_args.emplace_back("--log.file=true");
+  }
+  if (!incoming.Has("log.file_name")) {
+    raw_args.push_back("--log.file_name=" + session_log_path);
+  }
+  if (!incoming.Has("log.flush_level")) {
+    raw_args.emplace_back("--log.flush_level=warn");
+  }
 #ifdef NDEBUG
   if (!incoming.Has("log.level")) {
     raw_args.emplace_back("--log.level=warn");
@@ -270,6 +343,29 @@ rex::CLIArgList AndroidPlatform::BuildLaunchArgs(int argc, char** argv) {
       .skip_intro_logos = skip_intro,
       .screen_mode = screen_mode,
   });
+
+  // Immediately create/truncate stf_log.txt and flush the session header to disk so diagnostics
+  // survive Process.killProcess() on Back -> EXIT even if zero WARN messages occur.
+  if (std::FILE* f = std::fopen(session_log_path.c_str(), "w")) {
+    const std::string game_root_val =
+        parsed.Get("title.game_root").has_value() ? std::string(*parsed.Get("title.game_root"))
+                                                  : std::string("(unset)");
+    const char* screen_str = (screen_mode == ScreenMode::kOriginal)
+                                 ? "original"
+                                 : (screen_mode == ScreenMode::kWide16_9 ? "wide16_9" : "fullscreen");
+    std::fprintf(f,
+                 "[session] start game_root=%s guest_res=%ux%u screen_mode=%s force_1x_msaa=%d "
+                 "skip_intro_logos=%d\n",
+                 game_root_val.c_str(), guest_w, guest_h, screen_str, force_1x ? 1 : 0,
+                 skip_intro ? 1 : 0);
+    std::fprintf(f, "[session] args:");
+    for (const std::string& a : raw_args) {
+      std::fprintf(f, " %s", a.c_str());
+    }
+    std::fprintf(f, "\n");
+    (void)std::fflush(f);
+    (void)std::fclose(f);
+  }
 
   return parsed;
 }

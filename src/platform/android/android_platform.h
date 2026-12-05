@@ -3,6 +3,7 @@
 #ifdef __ANDROID__
 
 #include <filesystem>
+#include <string_view>
 
 #include <rex/app/app.h>
 #include <rex/cli.h>
@@ -41,6 +42,9 @@ class AndroidPlatform {
 
   /// Applies Android-specific input/graphics defaults at the `kTitle` layer.
   [[nodiscard]] static rex::Result<void> ConfigureInput(rex::SettingsRegistry& settings);
+
+  /// Thread-safely appends a line to the active Android session log file with immediate flush.
+  static void AppendSessionLog(std::string_view line);
 
   /// Executes a `rex::app::TitleApp` subclass under the Android runtime lifecycle.
   template <typename AppClass>

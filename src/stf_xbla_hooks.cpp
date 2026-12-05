@@ -56,6 +56,76 @@ REX_HOOK_RAW(__imp__XamContentGetLicenseMask) {
   ctx.r3.u64 = 0;
 }
 
+// Safe stubs for unimplemented Xbox Live dashboard UI calls (returning X_ERROR_FUNCTION_FAILED =
+// 0x65B, matching ReXGlue's XamShowPartyUI/XamShowCommunitySessionsUI so the game cleanly dismisses
+// the UI request in sub_821973E8 and returns control to the Main Menu instead of crashing).
+namespace {
+constexpr uint32_t kXErrorFunctionFailed = 0x0000065Bu;
+}  // namespace
+
+REX_HOOK_RAW(__imp__XamShowAchievementsUI) {
+  static bool logged = false;
+  if (!logged) {
+    REXLOG_INFO("Intercepted XamShowAchievementsUI (offline recomp stub -> X_ERROR_FUNCTION_FAILED)");
+    logged = true;
+  }
+  ctx.r3.u64 = kXErrorFunctionFailed;
+}
+
+REX_HOOK_RAW(__imp__XamShowFriendsUI) {
+  static bool logged = false;
+  if (!logged) {
+    REXLOG_INFO("Intercepted XamShowFriendsUI (offline recomp stub -> X_ERROR_FUNCTION_FAILED)");
+    logged = true;
+  }
+  ctx.r3.u64 = kXErrorFunctionFailed;
+}
+
+REX_HOOK_RAW(__imp__XamShowGamerCardUIForXUID) {
+  static bool logged = false;
+  if (!logged) {
+    REXLOG_INFO("Intercepted XamShowGamerCardUIForXUID (offline recomp stub -> X_ERROR_FUNCTION_FAILED)");
+    logged = true;
+  }
+  ctx.r3.u64 = kXErrorFunctionFailed;
+}
+
+REX_HOOK_RAW(__imp__XamShowPlayerReviewUI) {
+  static bool logged = false;
+  if (!logged) {
+    REXLOG_INFO("Intercepted XamShowPlayerReviewUI (offline recomp stub -> X_ERROR_FUNCTION_FAILED)");
+    logged = true;
+  }
+  ctx.r3.u64 = kXErrorFunctionFailed;
+}
+
+REX_HOOK_RAW(__imp__XamShowMarketplaceUI) {
+  static bool logged = false;
+  if (!logged) {
+    REXLOG_INFO("Intercepted XamShowMarketplaceUI (offline recomp stub -> X_ERROR_FUNCTION_FAILED)");
+    logged = true;
+  }
+  ctx.r3.u64 = kXErrorFunctionFailed;
+}
+
+REX_HOOK_RAW(__imp__XamShowQuickChatUI) {
+  static bool logged = false;
+  if (!logged) {
+    REXLOG_INFO("Intercepted XamShowQuickChatUI (offline recomp stub -> X_ERROR_FUNCTION_FAILED)");
+    logged = true;
+  }
+  ctx.r3.u64 = kXErrorFunctionFailed;
+}
+
+REX_HOOK_RAW(__imp__XamShowGameInviteUI) {
+  static bool logged = false;
+  if (!logged) {
+    REXLOG_INFO("Intercepted XamShowGameInviteUI (offline recomp stub -> X_ERROR_FUNCTION_FAILED)");
+    logged = true;
+  }
+  ctx.r3.u64 = kXErrorFunctionFailed;
+}
+
 extern "C" void __imp__sub_821C3130(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__sub_82106640(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__sub_82156748(PPCContext& ctx, uint8_t* base);

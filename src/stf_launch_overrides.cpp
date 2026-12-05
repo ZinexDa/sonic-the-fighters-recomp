@@ -146,10 +146,12 @@ rex::CLIArgList FilterDesktopLaunchArgs(const rex::CLIArgList& incoming) {
       continue;
     }
     if (arg.starts_with("--gpu.vulkan.offscreen_rt_scale=") ||
-        arg.starts_with("--gpu.vulkan.frame_skip=")) {
+        arg.starts_with("--gpu.vulkan.frame_skip=") ||
+        arg.starts_with("--gpu.vulkan.log_debug_messages=")) {
       continue;
     }
-    if (arg == "--gpu.vulkan.offscreen_rt_scale" || arg == "--gpu.vulkan.frame_skip") {
+    if (arg == "--gpu.vulkan.offscreen_rt_scale" || arg == "--gpu.vulkan.frame_skip" ||
+        arg == "--gpu.vulkan.log_debug_messages") {
       (void)consume_next_value(i);
       continue;
     }
@@ -198,7 +200,6 @@ rex::CLIArgList FilterDesktopLaunchArgs(const rex::CLIArgList& incoming) {
   ensure_default("gpu.xenos.clear_memory_page_state", "--gpu.xenos.clear_memory_page_state=false");
   ensure_default("gpu.xenos.execute_unclipped_draw_vs_on_cpu",
                  "--gpu.xenos.execute_unclipped_draw_vs_on_cpu=true");
-  ensure_default("gpu.vulkan.log_debug_messages", "--gpu.vulkan.log_debug_messages=false");
 
   const rex::CLIArgList parsed = rex::CLIArgList::Parse(filtered);
   if (auto w = parsed.Get("ui.video_mode_width"); w.has_value()) {

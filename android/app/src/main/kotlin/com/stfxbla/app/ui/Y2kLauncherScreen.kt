@@ -301,6 +301,7 @@ fun Y2kLauncherScreen(
     onEditControlsLayout: () -> Unit,
     onResetSettingsAndLayout: () -> Unit,
     onOpenReleasesPage: () -> Unit = {},
+    onCopyDebugLog: () -> Unit = {},
     onDismissModal: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -470,7 +471,7 @@ fun Y2kLauncherScreen(
 
             // Clean floating version label centered at the bottom edge (no box/border)
             Text(
-                text = "v1.0.1 • Sonic the Fighters",
+                text = "v1.0.2 • Sonic the Fighters",
                 style = TextStyle(
                     color = Color(0xFFD6E6FA),
                     fontSize = 11.5.sp,
@@ -514,6 +515,7 @@ fun Y2kLauncherScreen(
                         onEditControlsLayout = onEditControlsLayout,
                         onResetSettingsAndLayout = onResetSettingsAndLayout,
                         onOpenReleasesPage = onOpenReleasesPage,
+                        onCopyDebugLog = onCopyDebugLog,
                         onDismissModal = onDismissModal,
                     )
                 }
@@ -774,6 +776,7 @@ private fun LauncherModalContent(
     onEditControlsLayout: () -> Unit,
     onResetSettingsAndLayout: () -> Unit,
     onOpenReleasesPage: () -> Unit,
+    onCopyDebugLog: () -> Unit,
     onDismissModal: () -> Unit,
 ) {
     when (modal) {
@@ -864,6 +867,7 @@ private fun LauncherModalContent(
             onEditControlsLayout = onEditControlsLayout,
             onResetSettingsAndLayout = onResetSettingsAndLayout,
             onOpenReleasesPage = onOpenReleasesPage,
+            onCopyDebugLog = onCopyDebugLog,
             onDismiss = onDismissModal,
         )
 
@@ -950,6 +954,7 @@ private fun SettingsModalCard(
     onEditControlsLayout: () -> Unit,
     onResetSettingsAndLayout: () -> Unit,
     onOpenReleasesPage: () -> Unit,
+    onCopyDebugLog: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var selectedTab by remember { mutableStateOf(SettingsTab.VIDEO) }
@@ -1243,7 +1248,7 @@ private fun SettingsModalCard(
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                 Text(
-                                    text = "Current: v1.0.1",
+                                    text = "Current: v1.0.2",
                                     color = Color.White,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
@@ -1259,6 +1264,42 @@ private fun SettingsModalCard(
                                 fillColor = Color(0xFF1A469B),
                                 borderColor = Color(0xFF7BEFFF),
                                 onClick = onOpenReleasesPage,
+                            )
+                        }
+                    }
+
+                    item(key = "diagnostics") {
+                        val detectedGpu = remember { AppSettings.detectGpuRenderer().ifBlank { "Unknown GPU" } }
+                        val detectedTier = remember { AppSettings.detectGpuTier().name }
+                        SettingsSectionHeader("DEVICE & DIAGNOSTICS")
+                        Spacer(modifier = Modifier.height(5.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(ChipUnselectedBg, ChipShape)
+                                .border(1.dp, ChipUnselectedBorder, ChipShape)
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    text = "$detectedGpu ($detectedTier)",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = "${android.os.Build.MODEL} • Android ${android.os.Build.VERSION.RELEASE}",
+                                    color = ChipUnselectedSubText,
+                                    fontSize = 11.sp,
+                                )
+                            }
+                            Y2kActionChipButton(
+                                label = "COPY DEBUG LOG",
+                                fillColor = Color(0xFF1A469B),
+                                borderColor = Color(0xFF7BEFFF),
+                                onClick = onCopyDebugLog,
                             )
                         }
                     }

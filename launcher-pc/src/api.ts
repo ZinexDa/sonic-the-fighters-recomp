@@ -70,6 +70,10 @@ export async function openReleasesPage(): Promise<void> {
   return invoke<void>("open_releases_page");
 }
 
+export async function getDebugLog(): Promise<string> {
+  return invoke<string>("get_debug_log");
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes <= 0) return "0 B";
   const units = ["B", "KB", "MB", "GB"];

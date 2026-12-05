@@ -120,6 +120,13 @@ class StfXblaActivity : SDLActivity() {
         val userRootDir = File(baseDir, "user").apply { if (!exists()) mkdirs() }
         val cacheRootDir = AppSettings.getCacheDir(this).apply { if (!exists()) mkdirs() }
         File(baseDir, "logs").apply { if (!exists()) mkdirs() }
+        val logFile = AppSettings.getLogFile(this)
+        runCatching {
+            logFile.parentFile?.mkdirs()
+            if (logFile.exists()) {
+                logFile.writeText("")
+            }
+        }
         val unpackedPath = AppSettings.getUnpackedDir(this).absolutePath
 
         val offscreenRtScale = if (settings.offscreenRtHalfRes) "0.5" else "1.0"
@@ -161,6 +168,9 @@ class StfXblaActivity : SDLActivity() {
             "--gpu.vulkan.direct_rt_copy=${!settings.safeTextureResolve}",
             "--stf.screen_mode=${settings.screenMode.key}",
             "--stf.skip_intro_logos=${settings.skipIntroLogos}",
+            "--log.file=true",
+            "--log.file_name=${logFile.absolutePath}",
+            "--log.flush_level=warn",
             "--log.level=warn",
         )
     }

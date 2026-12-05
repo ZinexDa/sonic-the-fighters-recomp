@@ -6,6 +6,7 @@ import {
   confirmAction,
   deleteGameData,
   formatBytes,
+  getDebugLog,
   getGameStatus,
   importGameDir,
   launchGame,
@@ -433,7 +434,7 @@ export default function App() {
 
             {/* Bottom Centered Floating Version Label */}
             <div className="bottom-version-bar">
-              <div className="version-footer">v1.0.1 • Sonic the Fighters</div>
+              <div className="version-footer">v1.0.2 • Sonic the Fighters</div>
             </div>
           </>
         )}
@@ -864,20 +865,32 @@ export default function App() {
                     <div className="aero-card grid-span-2">
                       <div className="aero-card-header">
                         <span className="aero-section-title">
-                          <span>UPDATES (GITHUB RELEASES)</span>
+                          <span>UPDATES &amp; DIAGNOSTICS</span>
                         </span>
-                        <span className="status-badge">v1.0.1</span>
+                        <span className="status-badge">v1.0.2</span>
                       </div>
 
                       <div className="chips-row cols-2" style={{ alignItems: "center" }}>
                         <div>
-                          <div className="chip-title">Current: v1.0.1</div>
+                          <div className="chip-title">Current: v1.0.2</div>
                           <div className="chip-sub">
                             github.com/ZinexDa/sonic-the-fighters-recomp/releases
                           </div>
                         </div>
 
                         <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end", flexWrap: "wrap" }}>
+                          <button
+                            type="button"
+                            className="btn-aqua-secondary"
+                            onClick={() => {
+                              void getDebugLog()
+                                .then((report) => navigator.clipboard.writeText(report))
+                                .then(() => showToast("Debug log copied to clipboard."))
+                                .catch((e) => showToast(`Failed to copy debug log: ${String(e)}`, true));
+                            }}
+                          >
+                            COPY DEBUG LOG
+                          </button>
                           <button
                             type="button"
                             className="btn-aqua-secondary"

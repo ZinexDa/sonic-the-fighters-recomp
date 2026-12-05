@@ -136,7 +136,7 @@ data class AppSettings(
         const val DEFAULT_SCALE = 1.00f
 
         private const val SETTINGS_FILENAME = "stf_settings.json"
-        private const val CURRENT_SETTINGS_VERSION = 3
+        private const val CURRENT_SETTINGS_VERSION = 4
 
         enum class GpuTier {
             LOW_TIER,
@@ -281,13 +281,14 @@ data class AppSettings(
         fun isLowTierMobileGpu(): Boolean = detectGpuTier() == GpuTier.LOW_TIER
 
         fun defaultForDevice(): AppSettings {
+            val isPowerVr = detectGpuRenderer().contains("powervr", ignoreCase = true)
             return when (detectGpuTier()) {
                 GpuTier.LOW_TIER -> AppSettings(
                     guestResolution = GuestResolution.RES_480P,
                     msaaMode = MsaaMode.OFF_1X,
                     offscreenRtHalfRes = true,
                     frameSkip30Fps = true,
-                    safeTextureResolve = true,
+                    safeTextureResolve = isPowerVr,
                     skipIntroLogos = true,
                 )
                 GpuTier.MID_TIER -> AppSettings(
@@ -395,5 +396,62 @@ data class AppSettings(
             getModsDir(context).apply {
                 if (!exists()) mkdirs()
             }
+
+        fun getLogFile(context: Context): File {
+            val base = context.getExternalFilesDir(null) ?: context.filesDir
+            return File(base, "stf_log.txt")
+        }
+
+        fun buildDebugLogReport(context: Context, settings: AppSettings): String {
+            val renderer = detectGpuRenderer().ifBlank { "Unknown" }
+            val tier = detectGpuTier().name
+            val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Build.SOC_MODEL.orEmpty().ifBlank { Build.HARDWARE }
+            } else {
+                Build.HARDWARE
+            }
+            val sb = StringBuilder(2048)
+            sb.appendLine("=== Sonic the Fighters Recompiled (Android v1.0.2) ===")
+            sb.appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (SoC: $soc, Board: ${Build.BOARD})")
+            sb.appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+            sb.appendLine("GPU: $renderer (Tier: $tier)")
+            sb.appendLine(
+                "Settings: guest=${settings.guestResolution.key} (${settings.guestResolution.width}x${settings.guestResolution.height}), " +
+                    "surface=${settings.renderResolution.key}, aspect=${settings.screenMode.key}, " +
+                    "msaa=${settings.msaaMode.key} (force1x=${settings.msaaMode.force1x}), " +
+                    "offscreenRtHalfRes=${settings.offscreenRtHalfRes}, frameSkip=${settings.frameSkip30Fps}, " +
+                    "safeTextureResolve=${settings.safeTextureResolve}, skipIntro=${settings.skipIntroLogos}, " +
+                    "touch=${settings.touchMode.key}",
+            )
+            sb.appendLine()
+            val baseDir = context.getExternalFilesDir(null) ?: context.filesDir
+            val primaryLog = getLogFile(context)
+            val fallbackLogs = listOf(
+                File(baseDir, "stf_xbla.log"),
+                File(baseDir, "logs/stf_xbla.log"),
+            )
+            val activeLog = when {
+                primaryLog.isFile && primaryLog.length() > 0L -> primaryLog
+                else -> fallbackLogs.firstOrNull { it.isFile && it.length() > 0L } ?: primaryLog
+            }
+            if (!activeLog.isFile || activeLog.length() == 0L) {
+                sb.appendLine("--- ${activeLog.name} (no session log captured yet; launch the game first) ---")
+            } else {
+                sb.appendLine("--- ${activeLog.name} (last ~100 lines) ---")
+                val tail = runCatching {
+                    val lines = activeLog.readLines(StandardCharsets.UTF_8)
+                    val slice = if (lines.size > 100) lines.takeLast(100) else lines
+                    slice.joinToString("\n")
+                }.getOrDefault("(failed to read ${activeLog.name})")
+                val maxChars = 7000
+                if (tail.length > maxChars) {
+                    sb.appendLine("...(truncated)...")
+                    sb.appendLine(tail.takeLast(maxChars))
+                } else {
+                    sb.appendLine(tail)
+                }
+            }
+            return sb.toString()
+        }
     }
 }

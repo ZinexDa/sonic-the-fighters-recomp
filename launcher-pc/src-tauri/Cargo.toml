@@ -1,6 +1,6 @@
 [package]
 name = "stf-xbla-launcher-pc"
-version = "1.0.1"
+version = "1.0.2"
 description = "Sonic the Fighters Recompiled — Sega Y2K / XBLA PC Launcher"
 authors = ["Sonic the Fighters Recompiled"]
 edition = "2021"

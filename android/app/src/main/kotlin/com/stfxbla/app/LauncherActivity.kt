@@ -1,5 +1,8 @@
 package com.stfxbla.app
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -101,6 +104,7 @@ class LauncherActivity : ComponentActivity() {
                     }
                 },
                 onOpenReleasesPage = ::openReleasesPage,
+                onCopyDebugLog = ::copyDebugLog,
                 onDismissModal = { activeModal = LauncherModal.None },
             )
         }
@@ -148,6 +152,31 @@ class LauncherActivity : ComponentActivity() {
                 "No browser found. Visit ${UpdateChecker.RELEASES_URL}",
                 Toast.LENGTH_LONG,
             ).show()
+        }
+    }
+
+    private fun copyDebugLog() {
+        val appCtx = applicationContext
+        val currentSettings = settings
+        lifecycleScope.launch {
+            val report = withContext(Dispatchers.IO) {
+                AppSettings.buildDebugLogReport(appCtx, currentSettings)
+            }
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            if (clipboard != null) {
+                clipboard.setPrimaryClip(ClipData.newPlainText("Sonic the Fighters Debug Log", report))
+                Toast.makeText(
+                    this@LauncherActivity,
+                    "Debug log copied to clipboard.",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            } else {
+                Toast.makeText(
+                    this@LauncherActivity,
+                    "Clipboard service unavailable.",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
         }
     }
 

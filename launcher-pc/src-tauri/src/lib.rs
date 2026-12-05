@@ -513,6 +513,11 @@ async fn launch_game(
     let force_1x_msaa = settings.msaa_mode == "1x";
     let present_letterbox = settings.screen_mode != "fullscreen";
 
+    let log_file = exe_path
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .join("stf_xbla.log");
+
     // Pass ONLY standard ReXGlue desktop CLI flags so both stock and newly rebuilt
     // stf_xbla.exe binaries accept the command line cleanly without unknown-setting errors.
     let args = vec![
@@ -524,12 +529,12 @@ async fn launch_game(
         format!("--gpu.xenos.present_letterbox={present_letterbox}"),
         format!("--ui.fullscreen={}", settings.window_fullscreen),
         "--ui.fullscreen_exclusive=false".to_string(),
-        "--log.level=error".to_string(),
+        format!("--log.file={}", log_file.to_string_lossy()),
+        "--log.level=info".to_string(),
     ];
 
     let mut cmd = tokio::process::Command::new(&exe_path);
     cmd.args(&args);
-    cmd.env("DISABLE_LAYER_NV_OPTIMUS_1", "1");
     // Pass custom STF overrides via environment variables (read by stf::GetLaunchOverrides()
     // and stf::FilterDesktopLaunchArgs()).
     cmd.env("STF_GUEST_WIDTH", guest_w.to_string());
@@ -714,10 +719,81 @@ async fn open_mods_folder(app: AppHandle) -> Result<String, String> {
 }
 
 #[tauri::command]
+async fn get_debug_log(app: AppHandle) -> Result<String, String> {
+    let settings = load_settings(app.clone()).await.unwrap_or_default();
+    let exe_path = locate_game_executable();
+    let log_path = exe_path
+        .as_ref()
+        .and_then(|p| p.parent().map(|d| d.join("stf_xbla.log")))
+        .or_else(|| app_data_root(&app).ok().map(|d| d.join("stf_xbla.log")));
+
+    let mut out = String::with_capacity(2048);
+    out.push_str(&format!(
+        "=== Sonic the Fighters Recompiled (PC v{}) ===\n",
+        env!("CARGO_PKG_VERSION")
+    ));
+    out.push_str(&format!(
+        "Platform: {} / {}\n",
+        std::env::consts::OS,
+        std::env::consts::ARCH
+    ));
+    out.push_str(&format!(
+        "Executable: {}\n",
+        exe_path
+            .as_ref()
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|| "(not found)".to_string())
+    ));
+    out.push_str(&format!(
+        "Settings: guest={}, msaa={}, screenMode={}, windowFullscreen={}, offscreenRtHalfRes={}, frameSkip={}, skipIntro={}\n\n",
+        settings.guest_resolution,
+        settings.msaa_mode,
+        settings.screen_mode,
+        settings.window_fullscreen,
+        settings.offscreen_rt_half_res,
+        settings.frame_skip_30_fps,
+        settings.skip_intro_logos,
+    ));
+
+    if let Some(lp) = log_path {
+        if lp.is_file() {
+            match tokio::fs::read_to_string(&lp).await {
+                Ok(contents) => {
+                    let lines: Vec<&str> = contents.lines().collect();
+                    let start = lines.len().saturating_sub(100);
+                    let tail = lines[start..].join("\n");
+                    out.push_str(&format!("--- {} (last ~100 lines) ---\n", lp.display()));
+                    if tail.len() > 7500 {
+                        let slice_start = tail.len() - 7500;
+                        let safe_start = tail.ceil_char_boundary(slice_start);
+                        out.push_str("...(truncated)...\n");
+                        out.push_str(&tail[safe_start..]);
+                    } else {
+                        out.push_str(&tail);
+                    }
+                    out.push('\n');
+                }
+                Err(e) => {
+                    out.push_str(&format!("--- Failed to read {}: {e} ---\n", lp.display()));
+                }
+            }
+        } else {
+            out.push_str(&format!(
+                "--- {} (not created yet; launch the game first) ---\n",
+                lp.display()
+            ));
+        }
+    } else {
+        out.push_str("--- stf_xbla.log (path unavailable) ---\n");
+    }
+
+    Ok(out)
+}
+
+#[tauri::command]
 async fn open_releases_page() -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
-        use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x08000000;
         tokio::process::Command::new("cmd")
             .args(["/C", "start", "", GITHUB_RELEASES_URL])
@@ -742,6 +818,7 @@ async fn open_releases_page() -> Result<(), String> {
 
     Ok(())
 }
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -758,6 +835,7 @@ pub fn run() {
             get_game_status,
             list_mods,
             open_mods_folder,
+            get_debug_log,
             open_releases_page,
         ])
         .run(tauri::generate_context!())
