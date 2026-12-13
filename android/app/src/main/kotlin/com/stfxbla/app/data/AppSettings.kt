@@ -411,7 +411,7 @@ data class AppSettings(
                 Build.HARDWARE
             }
             val sb = StringBuilder(2048)
-            sb.appendLine("=== Sonic the Fighters Recompiled (Android v1.0.2) ===")
+            sb.appendLine("=== Sonic the Fighters Recompiled (Android v1.0.3) ===")
             sb.appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (SoC: $soc, Board: ${Build.BOARD})")
             sb.appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
             sb.appendLine("GPU: $renderer (Tier: $tier)")

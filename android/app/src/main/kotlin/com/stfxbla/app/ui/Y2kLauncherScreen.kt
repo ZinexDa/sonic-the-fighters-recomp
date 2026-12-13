@@ -471,7 +471,7 @@ fun Y2kLauncherScreen(
 
             // Clean floating version label centered at the bottom edge (no box/border)
             Text(
-                text = "v1.0.2 • Sonic the Fighters",
+                text = "v1.0.3 • Sonic the Fighters",
                 style = TextStyle(
                     color = Color(0xFFD6E6FA),
                     fontSize = 11.5.sp,
@@ -1248,7 +1248,7 @@ private fun SettingsModalCard(
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                 Text(
-                                    text = "Current: v1.0.2",
+                                    text = "Current: v1.0.3",
                                     color = Color.White,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
